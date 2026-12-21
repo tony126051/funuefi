@@ -211,7 +211,14 @@ M1/M3 為服務層;M4 起有設定與選單狀態:
 typedef struct {
   UINTN   TimeoutSeconds;   // loader.conf: timeout
   CHAR16  DefaultId[64];    // loader.conf: default(entry id 或數字)
+  UINTN   EntryCount;
+  FUNUEFI_CONFIG_ENTRY Entries[8];
 } FUNUEFI_CONFIG;
+
+typedef struct {
+  CHAR16  Id[32], Title[64], Loader[16];   // loader: linux | elf
+  CHAR16  Path[128], Options[128], BootArg[16];
+} FUNUEFI_CONFIG_ENTRY;
 
 typedef struct {
   CONST CHAR16  *Id;        // 例如 "services" / "linux"
@@ -229,11 +236,17 @@ typedef struct {
 `loader.conf` 格式:
 
 ```ini
-timeout = 3      # 秒,0 = 不倒數
-default = services
-```
+timeout = 3          # 秒,0 = 不倒數
+default = linux      # entry id 或數字索引
 
-(M4 後續會擴充 entry 定義,供 Linux / 自製 OS backend 使用。)
+[entry]
+id = linux
+title = Linux kernel
+loader = linux       # backend: linux | elf
+path = \kernel\vmlinuz
+options = console=ttyS0
+bootarg = bootinfo   # ELF backend 的 entry 參數:bootinfo | fdt
+```
 
 ELF backend 傳給 OS 的 handoff 結構(`include/funuefi/bootinfo.h`):
 
@@ -251,7 +264,7 @@ typedef struct {
 } FUNUEFI_BOOT_INFO;
 ```
 
-- Entry ABI:x86_64 `RDI`、AArch64 `X0` 指向 `FUNUEFI_BOOT_INFO`。
+- Entry ABI:x86_64 `RDI`、AArch64 `X0`。預設指向 `FUNUEFI_BOOT_INFO`;若 `bootarg = fdt` 則改傳 device tree(例如 ArceOS AArch64 的 `x0 = DTB`)。
 - 此結構位於 loader 映像(`EfiLoaderData`),OS 必須先複製再重用該記憶體。
 ## 10. 錯誤處理與邊界情境
 
