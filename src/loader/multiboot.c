@@ -93,7 +93,9 @@ FunMultibootAddressesValid (
 
 VOID
 FunBuildMultibootInfo (
-  IN FUNUEFI_BOOT_INFO  *BootInfo
+  IN FUNUEFI_BOOT_INFO  *BootInfo,
+  IN UINT64              ReservedStart,
+  IN UINT64              ReservedEnd
   )
 {
   EFI_MEMORY_DESCRIPTOR  *Descriptor;
@@ -135,10 +137,13 @@ FunBuildMultibootInfo (
     Type = FunMultibootMemoryType (Descriptor->Type);
 
     //
-    // Protect the multiboot info / mmap buffers from being reused.
+    // Protect the multiboot info / mmap buffers and the loaded kernel image
+    // from being reused by the target kernel.
     //
     if (((Base < InfoEnd) && (End > InfoStart)) ||
-        ((Base < MmapEnd) && (End > MmapStart))) {
+        ((Base < MmapEnd) && (End > MmapStart)) ||
+        ((ReservedEnd > ReservedStart) &&
+         (Base < ReservedEnd) && (End > ReservedStart))) {
       Type = 2;
     }
 

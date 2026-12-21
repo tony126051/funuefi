@@ -22,7 +22,9 @@ FunMultibootAddressesValid (
 
 VOID
 FunBuildMultibootInfo (
-  IN FUNUEFI_BOOT_INFO  *BootInfo
+  IN FUNUEFI_BOOT_INFO  *BootInfo,
+  IN UINT64              ReservedStart,
+  IN UINT64              ReservedEnd
   );
 
 NORETURN

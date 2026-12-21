@@ -198,7 +198,9 @@ FunElfLoadSegments (
   IN CONST UINT8                *FileData,
   IN UINTN                       FileSize,
   IN UINT64                      LoadOffset,
-  IN UINT64                      AddressLimit
+  IN UINT64                      AddressLimit,
+  OUT UINT64                    *LoadedStart,
+  OUT UINT64                    *LoadedEnd
   )
 {
   CONST FUNUEFI_ELF64_PHDR  *Phdr;
@@ -274,6 +276,9 @@ FunElfLoadSegments (
 
   Image = (UINT8 *)(UINTN)SpanStart;
   FunZeroMemory (Image, Pages * FUNUEFI_PAGE_SIZE);
+
+  *LoadedStart = SpanStart;
+  *LoadedEnd   = SpanEnd;
 
   for (Index = 0; Index < Elf->PhNum; Index++) {
     if ((Phdr[Index].Type != FUNUEFI_PT_LOAD) || (Phdr[Index].MemSize == 0)) {
@@ -369,6 +374,8 @@ FunBootElf (
   UINTN                   EntryPoint;
   UINTN                   BootArgument;
   UINT64                  AddressLimit;
+  UINT64                  LoadedStart;
+  UINT64                  LoadedEnd;
 #if defined (MDE_CPU_X64)
   BOOLEAN                 Multiboot;
 #endif
@@ -409,6 +416,8 @@ FunBootElf (
   }
 
   AddressLimit = 0;
+  LoadedStart  = 0;
+  LoadedEnd    = 0;
 #if defined (MDE_CPU_X64)
   Multiboot = FunStrEqual (Entry->BootArg, L"multiboot");
   if (Multiboot) {
@@ -431,7 +440,15 @@ FunBootElf (
     (UINTN)Entry->LoadOffset
     );
 
-  Status = FunElfLoadSegments (Elf, FileData, FileSize, Entry->LoadOffset, AddressLimit);
+  Status = FunElfLoadSegments (
+             Elf,
+             FileData,
+             FileSize,
+             Entry->LoadOffset,
+             AddressLimit,
+             &LoadedStart,
+             &LoadedEnd
+             );
   FunFreePool (FileData);
   if (EFI_ERROR (Status)) {
     FunPrint (L"  ELF segment loading failed: %x\r\n", (UINTN)Status);
@@ -486,7 +503,7 @@ FunBootElf (
   //
 #if defined (MDE_CPU_X64)
   if (Multiboot) {
-    FunBuildMultibootInfo (&mBootInfo);
+    FunBuildMultibootInfo (&mBootInfo, LoadedStart, LoadedEnd);
     FunJumpToMultiboot (
       (UINT32)FunMultibootInfoAddress (),
       (UINT32)EntryPoint
