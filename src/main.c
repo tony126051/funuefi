@@ -102,6 +102,7 @@ efi_main (
   UINTN               BuiltinBase;
   UINTN               Index;
   UINTN               Selected;
+  BOOLEAN             FirstRun;
 
   Status = FunInitialize (ImageHandle, SystemTable);
   if (EFI_ERROR (Status)) {
@@ -145,16 +146,21 @@ efi_main (
   mMenu.Entries    = mMenuEntries;
 
   Selected = 0;
-  Status   = FunMenuRun (
-               &mMenu,
-               mConfig.TimeoutSeconds,
-               mConfig.DefaultId,
-               &Selected
-               );
-  if (EFI_ERROR (Status)) {
-    FunPrint (L"funuefi: menu failed: %x\r\n", (UINTN)Status);
-    Selected = BuiltinBase + 2;
-  } else {
+  FirstRun = TRUE;
+  for (;;) {
+    Selected = 0;
+    Status   = FunMenuRun (
+                 &mMenu,
+                 FirstRun ? mConfig.TimeoutSeconds : 0,
+                 mConfig.DefaultId,
+                 &Selected
+                 );
+    FirstRun = FALSE;
+    if (EFI_ERROR (Status)) {
+      FunPrint (L"funuefi: menu failed: %x\r\n", (UINTN)Status);
+      break;
+    }
+
     FunPrint (
       L"funuefi: M4 menu selected %s (%u)\r\n",
       mMenuEntries[Selected].Id,
@@ -168,7 +174,14 @@ efi_main (
         Status = FunBootEntry (Root, &mConfig.Entries[Selected]);
       }
       FunPrint (L"funuefi: boot returned: %x\r\n", (UINTN)Status);
-    } else if (Selected == BuiltinBase) {
+      if (EFI_ERROR (Status)) {
+        FunPrint (L"funuefi: boot failed, returning to menu\r\n");
+        continue;
+      }
+      break;
+    }
+
+    if (Selected == BuiltinBase) {
       if (Root != NULL) {
         Status = FunServicesDemo (Root);
         FunPrint (
@@ -176,12 +189,15 @@ efi_main (
           EFI_ERROR (Status) ? L"FAILED" : L"OK"
           );
       }
-    } else if (Selected == BuiltinBase + 1) {
+      continue;
+    }
+
+    if (Selected == BuiltinBase + 1) {
       FunStall (100 * 1000);
       gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
-    } else {
-      Status = EFI_SUCCESS;
     }
+
+    break;
   }
 
   if (Root != NULL) {

@@ -47,30 +47,15 @@ FunSetLoadOptions (
   Length = FunStrLen (CommandLine) + 1;
 
   //
-  // The x86 EFI stub expects the command line to be prefixed with its
-  // length in bytes (including the terminating NUL). AArch64 takes the
-  // command line as-is.
+  // LoadOptions is a NUL-terminated UCS-2 string on both architectures;
+  // Linux reads it with ucs2_strnlen().
   //
-#if defined (MDE_CPU_X64)
-  LoadedImage->LoadOptionsSize = sizeof (UINT32) + Length * sizeof (CHAR16);
-  Options = FunAllocatePool (LoadedImage->LoadOptionsSize);
-  if (Options == NULL) {
-    return EFI_OUT_OF_RESOURCES;
-  }
-  *(UINT32 *)Options = (UINT32)(Length * sizeof (CHAR16));
-  FunStrCopy (
-    (CHAR16 *)((UINT8 *)Options + sizeof (UINT32)),
-    CommandLine,
-    Length
-    );
-#else
   LoadedImage->LoadOptionsSize = Length * sizeof (CHAR16);
   Options = FunAllocatePool (LoadedImage->LoadOptionsSize);
   if (Options == NULL) {
     return EFI_OUT_OF_RESOURCES;
   }
   FunStrCopy (Options, CommandLine, Length);
-#endif
 
   LoadedImage->LoadOptions = Options;
   *AllocatedOptions        = Options;
@@ -132,6 +117,8 @@ FunBootLinux (
     gBS->UnloadImage (ImageHandle);
     return Status;
   }
+
+  FunPrint (L"  LoadImage OK, starting kernel...\r\n");
 
   ExitDataSize = 0;
   ExitData     = NULL;
