@@ -2,7 +2,7 @@
 
 - **版本**: v0.1 (Draft)
 - **日期**: 2026-12-21
-- **狀態**: M4 選單、Linux EFI stub、ELF64 + ExitBootServices backend 完成(雙架構 QEMU 驗證);真實 Linux kernel 待驗
+- **狀態**: M4 完成:選單、Linux EFI stub(真實 kernel)、ELF64 + ExitBootServices、high-half(`load_offset`);AArch64 已成功開機 ArceOS helloworld
 - **相關文件**: [roadmap.md](./roadmap.md)、[docs/ABI.md](./docs/ABI.md)
 
 ---
@@ -246,6 +246,7 @@ loader = linux       # backend: linux | elf
 path = \kernel\vmlinuz
 options = console=ttyS0
 bootarg = bootinfo   # ELF backend 的 entry 參數:bootinfo | fdt
+load_offset = 0xffff000000000000  # high-half ELF:segment 與 entry 都減去此值
 ```
 
 ELF backend 傳給 OS 的 handoff 結構(`include/funuefi/bootinfo.h`):
@@ -321,8 +322,9 @@ typedef struct {
 - [x] 載入失敗回選單(第二次選單不倒數)
 - [x] 自製 OS ELF64 載入 + `ExitBootServices`(test OS 雙架構驗證)
 - [x] Boot info 傳遞(memory map / ACPI RSDP / FDT)
-- [ ] high-half kernel(需要 MMU 的 OS 映像)
-- [ ] 直接支援 arceos 的 boot protocol
+- [x] high-half kernel(`load_offset`:載入到 `vaddr - offset`,跳 `entry - offset`,OS 自行建立 MMU)
+- [x] ArceOS AArch64 helloworld 由 funuefi 開機(`bootarg = fdt`;AAVMF 無 FDT table 時傳 0)
+- [ ] arceos x86_64(multiboot handoff)
 
 ---
 
@@ -348,8 +350,8 @@ typedef struct {
 | Secure Boot 阻擋 | 無法開機 | 測試環境關閉;M5 處理簽章 |
 | 本機缺少 ARM QEMU/韌體 | 無法即時驗證 | CI 覆蓋;必要時安裝 `qemu-system-arm`、`qemu-efi-aarch64` |
 | Linux kernel 版本/設定差異 | EFI stub 載入失敗 | 以 distro 標準 kernel 測試;錯誤碼顯示 |
-| ELF 映像為 high-half / 需要 MMU | 跳轉失敗 | v1 要求 entry 可在 identity mapping 下執行;後續加入 page table 支援 |
-| arceos snapshot 無 UEFI boot path | 無法直接開機 | 目前以其 ELF 佈局為參考;需要 platform shim 或 boot protocol 對接 |
+| ELF 映像為 high-half / 需要 MMU | 跳轉失敗 | 以 `load_offset` 載入到物理位址,OS entry 自行建立 page table(AArch64 ArceOS 已驗證) |
+| arceos snapshot 無 UEFI boot path | 無法直接開機 | AArch64 已以 `load_offset` + `bootarg = fdt` 開機成功;x86_64 multiboot 尚未支援 |
 
 **未決問題**
 

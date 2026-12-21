@@ -101,12 +101,16 @@
 - [x] `ExitBootServices` 失敗重試流程
 - [x] 錯誤處理與回選單
 - [x] 選單項目由設定檔定義(`[entry]` 區塊)
+- [x] high-half ELF(`load_offset`:載入/entry 使用物理位址)
+- [x] ArceOS AArch64 helloworld 開機成功(`bootarg = fdt`,AAVMF 無 FDT table 時傳 0)
+- [ ] ArceOS x86_64(multiboot handoff)
 
 **Gate M4**
 
-- [ ] QEMU 上可從選單載入 Linux kernel 並開機
-- [ ] QEMU 上可載入自製 test OS 並取得控制權(可印字)
-- [ ] 失敗路徑(檔案不存在、錯誤格式)不崩潰
+- [x] QEMU 上可從選單載入 Linux kernel 並開機(真實 Alpine kernel 雙架構)
+- [x] QEMU 上可載入自製 test OS 並取得控制權(可印字)
+- [x] 失敗路徑(檔案不存在、錯誤格式)不崩潰,回到選單
+- [x] AArch64 可開機 ArceOS(`Hello, world!`)
 
 ---
 
@@ -141,6 +145,39 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — ArceOS AArch64 由 funuefi 開機成功 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4(high-half / ArceOS handoff) |
+| 驗證 | serial 在 `ExitBootServices` 後出現 `Hello, world!` |
+| 設定 | `load_offset = 0xffff000000000000`、`bootarg = fdt` |
+| Commit | `c20291e`(`load_offset`) |
+
+**過程**
+
+- ArceOS ELF 為 high-half(`_start = 0xffff000040200000`,`p_paddr = p_vaddr`)。
+- 先嘗試 identity-mapped 重建(`kernel-base-vaddr = 0x40200000`)→ 開 MMU 後存取 UART `0x09000044` 發生 Data Abort(`ESR 0x96000044`,translation fault);推測與 ArceOS 的 TTBR0/TTBR1 假設衝突。
+- 改為在 funuefi 實作 `load_offset`:segment 與 entry 都減去 offset → 載入至 `0x40200000`、跳到物理 entry,由 ArceOS 自行建立 high-half page table。
+- `bootarg = fdt`:AAVMF 沒有 FDT configuration table,找不到時傳 0;ArceOS 仍可正常開機。
+
+**環境變更**
+
+- 在 `aerotensorg1/arceos` 建置(Rust nightly、`cargo-axplat` 安裝至 `~/.cargo/bin`)。
+- 曾建立 `configs/custom/aarch64-qemu-virt-identity.toml`(identity 實驗用;最終成功的是原始 high-half 設定)。
+- arceos `target/`、`.axconfig.toml`、`examples/helloworld/*.elf|.bin` 為建置產物(不入 funuefi 版控)。
+
+**變更**
+
+- `config`:`load_offset`(支援 hex)。
+- `elf_boot`:載入位址與 entry 套用 offset。
+- `qemu/run-aarch64.sh`:`QEMU_CPU` 可覆寫(ArceOS 使用 `cortex-a72`)。
+
+**已知事項**
+
+- AAVMF 不提供 FDT table,`x0` 目前是 0(不是 DTB)。
+- ArceOS x86_64 需要 multiboot handoff,尚未支援。
 
 ### 2026-12-21 — M4 真實 Linux kernel 驗證 + 失敗回選單(雙架構 ✅)
 
