@@ -93,12 +93,13 @@
 
 **目標**:真正的開機載入流程。
 
-- [ ] 選單(`ConIn` 鍵盤操作)
-- [ ] 設定檔解析(`\loader\loader.conf`)
+- [x] 選單(`ConIn` 鍵盤操作)
+- [x] 設定檔解析(`\loader\loader.conf`:timeout / default)
 - [ ] Linux kernel 載入(`LoadImage` + `StartImage`,EFI stub)
 - [ ] 自製 OS backend:ELF 載入、memory map、`ExitBootServices`、跳轉
 - [ ] `ExitBootServices` 失敗重試流程
 - [ ] 錯誤處理與回選單
+- [ ] 選單項目改由設定檔定義(entry 區塊)
 
 **Gate M4**
 
@@ -139,6 +140,28 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — M4 選單完成(雙架構 ✅)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4(選單 + `loader.conf` 解析) |
+| 驗證 | `make test` 雙架構 PASS;手動送入「↓ + Enter」→ `M4 menu selected reboot (1)` |
+| Commit | `fde2c46` |
+
+**變更**
+
+- `include/funuefi/{config,menu}.h`。
+- `src/loader/config.c`:`key = value` 解析(`timeout` / `default`、`#` 註解、未知 key 忽略、timeout 上限 3600)。
+- `src/loader/menu.c`:畫面重繪、倒數、上下鍵移動、Enter 確認、預設項目解析(數字或 id 字串)。
+- `src/main.c`:選單 dispatch(services demo / reboot / shutdown)。
+- `assets/loader/loader.conf`:更新為 `timeout` / `default` 說明。
+- `ci/smoke-test.sh`:新增 `M4 menu selected` marker。
+
+**已知事項**
+
+- Linux kernel 與自製 OS 載入尚未實作;選單項目目前是 demo 動作。
+- 倒數每秒重繪,serial log 會包含 ANSI escape codes。
 
 ### 2026-12-21 — 新增互動式 QEMU 執行目標
 

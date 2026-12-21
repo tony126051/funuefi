@@ -2,7 +2,7 @@
 
 - **版本**: v0.1 (Draft)
 - **日期**: 2026-12-21
-- **狀態**: M3 服務層完成;x86_64 與 AArch64 皆已於 QEMU 驗證
+- **狀態**: M4 選單完成(雙架構 QEMU 驗證);Linux / 自製 OS 載入待實作
 - **相關文件**: [roadmap.md](./roadmap.md)、[docs/ABI.md](./docs/ABI.md)
 
 ---
@@ -159,7 +159,8 @@ src/
     file.c              # SimpleFileSystem 讀檔、列目錄
     event.c             # Stall、鍵盤事件與逾時等待
   loader/
-    menu.c              # (M4) 選單
+    config.c            # loader.conf 解析
+    menu.c              # 文字選單、倒數、鍵盤操作
     backend.h           # (M4) loader_backend { probe, load }
     linux_efi.c         # (M4) Linux EFI stub
     elf_boot.c          # (M4) 自製 OS:ExitBootServices + 跳轉
@@ -204,16 +205,35 @@ docs/                   # 規劃與 ABI 筆記
 
 ## 9. 資料模型
 
-M1 尚無狀態;M3/M4 預定:
+M1/M3 為服務層;M4 起有設定與選單狀態:
 
 ```c
 typedef struct {
-  CHAR16        *Name;       // 選單顯示名稱
-  CHAR16        *Path;       // ESP 上的路徑
-  EFI_HANDLE    Device;
-} FUNUEFI_BOOT_ENTRY;
+  UINTN   TimeoutSeconds;   // loader.conf: timeout
+  CHAR16  DefaultId[64];    // loader.conf: default(entry id 或數字)
+} FUNUEFI_CONFIG;
+
+typedef struct {
+  CONST CHAR16  *Id;        // 例如 "services" / "linux"
+  CONST CHAR16  *Title;
+  CONST CHAR16  *Description;
+} FUNUEFI_MENU_ENTRY;
+
+typedef struct {
+  CONST CHAR16             *Title;
+  UINTN                     EntryCount;
+  CONST FUNUEFI_MENU_ENTRY  *Entries;
+} FUNUEFI_MENU;
 ```
 
+`loader.conf` 格式:
+
+```ini
+timeout = 3      # 秒,0 = 不倒數
+default = services
+```
+
+(M4 後續會擴充 entry 定義,供 Linux / 自製 OS backend 使用。)
 ## 10. 錯誤處理與邊界情境
 
 | 情境 | 偵測 | 處理 |
@@ -257,6 +277,16 @@ typedef struct {
 - [x] 鍵盤讀取與逾時等待 API
 - [x] AArch64 執行驗證(QEMU + AAVMF)
 - [ ] 記憶體洩漏量測
+
+### M4(選單,第一階段)
+
+- [x] 顯示選單、倒數、預設項目(`loader.conf` 的 `timeout` / `default`)
+- [x] 上下鍵移動、Enter 選擇
+- [x] 倒數結束自動選取預設項目
+- [x] 選擇後 dispatch(services demo / reboot / shutdown)
+- [ ] Linux kernel 載入(EFI stub)
+- [ ] 自製 OS ELF 載入 + `ExitBootServices`
+- [ ] 載入失敗回選單
 
 ---
 
