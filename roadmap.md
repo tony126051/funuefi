@@ -140,6 +140,15 @@
 
 ## 進度記錄
 
+### 2026-12-21 — 新增互動式 QEMU 執行目標
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | 工具鏈(輔助 M4 開發) |
+| 變更 | run scripts 支援 `QEMU_DISPLAY`(預設 `none`);新增 `make run-x86_64` / `run-aarch64` / `run`,以 gtk 視窗啟動並加 `-no-shutdown` 保留最後畫面 |
+| 驗證 | `QEMU_DISPLAY=none ... -no-shutdown`:guest 關機後 QEMU 仍存活(exit 124),serial 有 `M3 services OK`;`make test` 雙架構 PASS |
+| 已知 | GUI 視窗需在桌面環境使用;自動測試仍固定 `-display none` |
+
 ### 2026-12-21 — x86_64 測試偶發失敗:根因與修正
 
 | 項目 | 內容 |

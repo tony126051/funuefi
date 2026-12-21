@@ -44,6 +44,15 @@ make esp
 ./qemu/run-aarch64.sh
 ```
 
+看圖形畫面(開啟 QEMU 視窗,關機後保留最後畫面):
+
+```sh
+make run-x86_64
+make run-aarch64
+```
+
+可用 `QEMU_DISPLAY=gtk|sdl|none` 指定顯示後端(預設 `gtk`)。
+
 ## 目錄結構
 
 ```

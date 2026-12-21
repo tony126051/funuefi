@@ -20,6 +20,7 @@ ESP_DIR   := qemu/esp
 
 VERSION   ?= 0.1.0
 GIT_REV   := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
+QEMU_DISPLAY ?= gtk
 
 EDK2_INCLUDE   := $(EDK2)/MdePkg/Include
 VERSION_HEADER := $(GEN)/funuefi/version.h
@@ -46,7 +47,7 @@ A64_OBJS := $(OBJ)/aarch64/main.o \
             $(patsubst src/lib/%.c,$(OBJ)/aarch64/lib/%.o,$(LIB_SRCS)) \
             $(OBJ)/aarch64/arch/aarch64/entry.o
 
-.PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 lint clean FORCE
+.PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 run run-x86_64 run-aarch64 lint clean FORCE
 
 all: x86_64 aarch64
 
@@ -116,6 +117,14 @@ test-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(ESP_DIR)/loader/loader.conf
 	./ci/smoke-test.sh aarch64
 
 test: test-x86_64 test-aarch64
+
+run-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/loader/loader.conf
+	QEMU_DISPLAY=$(QEMU_DISPLAY) ./qemu/run-x86_64.sh -no-shutdown
+
+run-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(ESP_DIR)/loader/loader.conf
+	QEMU_DISPLAY=$(QEMU_DISPLAY) ./qemu/run-aarch64.sh -no-shutdown
+
+run: run-x86_64
 
 lint:
 	@if command -v shellcheck >/dev/null 2>&1; then \

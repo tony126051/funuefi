@@ -55,6 +55,6 @@ exec qemu-system-aarch64 \
   -drive "file=fat:rw:$ROOT/qemu/esp,format=raw,if=none,id=esp" \
   -device virtio-blk-pci,drive=esp \
   -serial stdio \
-  -display none \
+  -display "${QEMU_DISPLAY:-none}" \
   -no-reboot \
   "$@"
