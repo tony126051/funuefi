@@ -3,13 +3,16 @@
 
   M1: print a hello message on the UEFI console.
   M3: exercise the UEFI service layer (console, memory, file system, events).
+  M4: text boot menu driven by loader.conf.
 **/
 
 #include <Uefi.h>
+#include <funuefi/config.h>
 #include <funuefi/console.h>
 #include <funuefi/event.h>
 #include <funuefi/file.h>
 #include <funuefi/mem.h>
+#include <funuefi/menu.h>
 #include <funuefi/uefi.h>
 #include <funuefi/version.h>
 
@@ -29,6 +32,42 @@
   #error "Unsupported architecture"
 #endif
 
+STATIC CONST FUNUEFI_MENU_ENTRY  mMenuEntries[] = {
+  { L"services", L"UEFI services demo", L"List the ESP and read loader.conf" },
+  { L"reboot",   L"Reboot",             L"Reset the machine" },
+  { L"shutdown", L"Shutdown",           L"Power off the machine" }
+};
+
+STATIC CONST FUNUEFI_MENU  mMenu = {
+  L"funuefi boot menu",
+  sizeof (mMenuEntries) / sizeof (mMenuEntries[0]),
+  mMenuEntries
+};
+
+STATIC
+VOID
+FunLoadMenuConfig (
+  OUT FUNUEFI_CONFIG  *Config
+  )
+{
+  EFI_STATUS         Status;
+  EFI_FILE_PROTOCOL *Root;
+
+  FunConfigDefaults (Config);
+
+  Root   = NULL;
+  Status = FunOpenRoot (&Root);
+  if (EFI_ERROR (Status)) {
+    return;
+  }
+
+  //
+  // A missing or malformed loader.conf simply keeps the defaults.
+  //
+  FunLoadConfig (Root, L"loader\\loader.conf", Config);
+  Root->Close (Root);
+}
+
 STATIC
 EFI_STATUS
 FunServicesDemo (
@@ -41,7 +80,7 @@ FunServicesDemo (
   VOID              *Data;
   UINTN              Size;
 
-  Root = NULL;
+  Root   = NULL;
   Status = FunOpenRoot (&Root);
   if (EFI_ERROR (Status)) {
     FunPrint (L"  open ESP root failed: %x\r\n", (UINTN)Status);
@@ -54,13 +93,13 @@ FunServicesDemo (
     FunPrint (L"  list directory failed: %x\r\n", (UINTN)Status);
   }
 
-  File = NULL;
+  File   = NULL;
   Status = FunOpenFile (Root, L"loader\\loader.conf", &File);
   if (EFI_ERROR (Status)) {
     FunPrint (L"  open loader\\loader.conf failed: %x\r\n", (UINTN)Status);
   } else {
-    Data = NULL;
-    Size = 0;
+    Data   = NULL;
+    Size   = 0;
     Status = FunReadFile (File, &Data, &Size);
     File->Close (File);
     if (EFI_ERROR (Status)) {
@@ -83,7 +122,9 @@ efi_main (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_STATUS  Status;
+  EFI_STATUS      Status;
+  FUNUEFI_CONFIG  Config;
+  UINTN           Selected;
 
   Status = FunInitialize (ImageHandle, SystemTable);
   if (EFI_ERROR (Status)) {
@@ -98,14 +139,44 @@ efi_main (
     (UINTN)gST->FirmwareRevision
     );
 
-  Status = FunServicesDemo ();
-  FunPrint (
-    L"funuefi: M3 services %s\r\n",
-    EFI_ERROR (Status) ? L"FAILED" : L"OK"
-    );
+  FunLoadMenuConfig (&Config);
+
+  Selected = 0;
+  Status   = FunMenuRun (
+               &mMenu,
+               Config.TimeoutSeconds,
+               Config.DefaultId,
+               &Selected
+               );
+  if (EFI_ERROR (Status)) {
+    FunPrint (L"funuefi: menu failed: %x\r\n", (UINTN)Status);
+    Selected = 2; // shutdown
+  } else {
+    FunPrint (
+      L"funuefi: M4 menu selected %s (%u)\r\n",
+      mMenuEntries[Selected].Id,
+      Selected
+      );
+    switch (Selected) {
+      case 0:
+        Status = FunServicesDemo ();
+        FunPrint (
+          L"funuefi: M3 services %s\r\n",
+          EFI_ERROR (Status) ? L"FAILED" : L"OK"
+          );
+        break;
+      case 1:
+        FunStall (100 * 1000);
+        gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
+        break;
+      default:
+        Status = EFI_SUCCESS;
+        break;
+    }
+  }
 
   //
-  // The M1/M3 payload is a smoke test: give the serial console time to
+  // The current payload is still a demo: give the serial console time to
   // drain and shut the machine down so QEMU exits instead of idling.
   //
   FunStall (100 * 1000);

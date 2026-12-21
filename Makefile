@@ -39,12 +39,15 @@ X64_LDFLAGS    := /machine:amd64
 A64_LDFLAGS    := /machine:arm64
 
 LIB_SRCS := src/lib/mem.c src/lib/uefi.c src/lib/console.c src/lib/file.c src/lib/event.c
+LOADER_SRCS := src/loader/config.c src/loader/menu.c
+
+COMMON_SRCS := $(LIB_SRCS) $(LOADER_SRCS)
 
 X64_OBJS := $(OBJ)/x86_64/main.o \
-            $(patsubst src/lib/%.c,$(OBJ)/x86_64/lib/%.o,$(LIB_SRCS)) \
+            $(patsubst src/%.c,$(OBJ)/x86_64/%.o,$(COMMON_SRCS)) \
             $(OBJ)/x86_64/arch/x86_64/entry.o
 A64_OBJS := $(OBJ)/aarch64/main.o \
-            $(patsubst src/lib/%.c,$(OBJ)/aarch64/lib/%.o,$(LIB_SRCS)) \
+            $(patsubst src/%.c,$(OBJ)/aarch64/%.o,$(COMMON_SRCS)) \
             $(OBJ)/aarch64/arch/aarch64/entry.o
 
 .PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 run run-x86_64 run-aarch64 lint clean FORCE
