@@ -1,6 +1,6 @@
 # Build outputs
 build/
-qemu/esp/EFI/
+qemu/esp/
 
 # EDK2 headers (fetched with `make headers`)
 third_party/

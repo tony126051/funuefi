@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Boot a staged image in QEMU and assert that the M1 marker shows up on serial.
+# Boot a staged image in QEMU and assert that the expected markers show up
+# on the serial console.
 #
 # Usage: ci/smoke-test.sh <x86_64|aarch64>
 set -euo pipefail
@@ -9,12 +10,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 case "$arch" in
   x86_64)
-    marker="Hello from x86_64"
+    markers=("Hello from x86_64" "M3 services OK")
     qemu=qemu-system-x86_64
     runner="$ROOT/qemu/run-x86_64.sh"
     ;;
   aarch64)
-    marker="Hello from aarch64"
+    markers=("Hello from aarch64" "M3 services OK")
     qemu=qemu-system-aarch64
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
@@ -33,13 +34,20 @@ log="$ROOT/build/qemu-$arch.log"
 mkdir -p "$ROOT/build"
 
 # QEMU keeps running after the application returns to the firmware, so the
-# timeout is expected; only the marker in the captured serial output matters.
+# timeout is expected; only the markers in the captured serial output matter.
 timeout "${QEMU_TIMEOUT:-90}" "$runner" >"$log" 2>&1 || true
 
-if grep -q "$marker" "$log"; then
-  echo "PASS: $arch"
-else
-  echo "FAIL: $arch (marker '$marker' not found in $log)" >&2
+failed=0
+for marker in "${markers[@]}"; do
+  if ! grep -q "$marker" "$log"; then
+    echo "FAIL: $arch (marker '$marker' not found in $log)" >&2
+    failed=1
+  fi
+done
+
+if [[ "$failed" -ne 0 ]]; then
   tail -n 50 "$log" >&2 || true
   exit 1
 fi
+
+echo "PASS: $arch"

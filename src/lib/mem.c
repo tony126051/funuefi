@@ -7,6 +7,8 @@
 **/
 
 #include <Uefi.h>
+#include <funuefi/mem.h>
+#include <funuefi/uefi.h>
 
 typedef __SIZE_TYPE__ funuefi_size_t;
 
@@ -87,4 +89,73 @@ memcmp (
   }
 
   return 0;
+}
+
+VOID *
+FunAllocatePool (
+  IN UINTN  Size
+  )
+{
+  VOID        *Buffer;
+  EFI_STATUS   Status;
+
+  Buffer = NULL;
+  Status = gBS->AllocatePool (EfiLoaderData, Size, &Buffer);
+  if (EFI_ERROR (Status)) {
+    return NULL;
+  }
+
+  return Buffer;
+}
+
+VOID *
+FunAllocateZeroPool (
+  IN UINTN  Size
+  )
+{
+  VOID  *Buffer;
+
+  Buffer = FunAllocatePool (Size);
+  if (Buffer != NULL) {
+    memset (Buffer, 0, Size);
+  }
+
+  return Buffer;
+}
+
+VOID
+FunFreePool (
+  IN VOID  *Buffer
+  )
+{
+  if (Buffer != NULL) {
+    gBS->FreePool (Buffer);
+  }
+}
+
+EFI_STATUS
+FunAllocatePages (
+  IN UINTN                  Pages,
+  IN EFI_MEMORY_TYPE        Type,
+  OUT EFI_PHYSICAL_ADDRESS  *Address
+  )
+{
+  if ((Pages == 0) || (Address == NULL)) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  return gBS->AllocatePages (AllocateAnyPages, Type, Pages, Address);
+}
+
+EFI_STATUS
+FunFreePages (
+  IN EFI_PHYSICAL_ADDRESS  Address,
+  IN UINTN                Pages
+  )
+{
+  if (Pages == 0) {
+    return EFI_INVALID_PARAMETER;
+  }
+
+  return gBS->FreePages (Address, Pages);
 }

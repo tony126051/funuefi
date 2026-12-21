@@ -14,7 +14,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang lld make git \
+            clang lld make git shellcheck \
             qemu-system-x86 qemu-system-arm \
             ovmf qemu-efi-aarch64 mtools
 
@@ -24,8 +24,21 @@ jobs:
       - name: Build
         run: make all
 
+      - name: Lint scripts
+        run: make lint
+
       - name: Test x86_64
         run: make test-x86_64
 
       - name: Test aarch64
         run: make test-aarch64
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: funuefi-images
+          path: |
+            build/BOOT*.EFI
+            build/qemu-*.log
+          if-no-files-found: warn
