@@ -147,6 +147,27 @@
 
 ## 進度記錄
 
+### 2026-12-21 — ArceOS x86_64:kernel 完整初始化,輸出未見(調查中)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4(ArceOS x86_64) |
+| 現狀 | ArceOS 在 funuefi 下完成初始化,`rust_main` 執行到結尾(`system_off`) |
+| 證據 | gdbstub backtrace:`#0 system_off()`;monitor:GDT/IDT/CR3 皆為 ArceOS 自有;serial 有 `TSC frequency: 4000 MHz` |
+| 未解 | `Hello, world!` 與自加的裸 COM1 marker 都沒出現在 serial |
+
+**調查紀錄**
+
+- 在 helloworld `main` 暫時加入裸 COM1 輸出(`out dx, al`),確認 ELF 內有 52 個 `out` 指令;原始檔備份於 `/tmp/opencode/helloworld-main.rs.bak`。
+- Cargo 第一次沒有重建(只有 `cp` 更新 mtime);`touch` 後確認出現 `Compiling arceos-helloworld`。
+- Multiboot mmap 改為把 kernel 載入區間也標成 reserved(避免 kernel 重用自身映像);問題仍在。
+- 原生 QEMU multiboot 在此環境無法啟動(`fread() failed`),無法做基準比較。
+
+**目前假設**
+
+- `main` 已執行且返回(才會走到 `system_off`),問題縮小到「main 內的輸出為何不可見」。
+- 待確認:COM1 是否在後期被重新設定、marker 是否被編譯到實際執行路徑、或以其他 marker(非 console)驗證。
+
 ### 2026-12-21 — Multiboot1 handoff(x86_64):ArceOS 進入 kernel
 
 | 項目 | 內容 |
