@@ -12,6 +12,7 @@
 
 CLANG     ?= clang
 LLD_LINK  ?= lld-link
+LD_LLD    ?= ld.lld
 EDK2      ?= third_party/edk2
 BUILD     ?= build
 OBJ       := $(BUILD)/obj
@@ -41,18 +42,25 @@ A64_LDFLAGS    := /machine:arm64
 LIB_SRCS := src/lib/mem.c src/lib/uefi.c src/lib/console.c src/lib/file.c \
             src/lib/event.c src/lib/string.c src/lib/guids.c
 LOADER_SRCS := src/loader/config.c src/loader/menu.c src/loader/loader.c \
-               src/loader/linux_efi.c
+               src/loader/linux_efi.c src/loader/elf_boot.c
 
 COMMON_SRCS := $(LIB_SRCS) $(LOADER_SRCS)
 
 X64_OBJS := $(OBJ)/x86_64/main.o \
             $(patsubst src/%.c,$(OBJ)/x86_64/%.o,$(COMMON_SRCS)) \
-            $(OBJ)/x86_64/arch/x86_64/entry.o
+            $(OBJ)/x86_64/arch/x86_64/entry.o \
+            $(OBJ)/x86_64/arch/x86_64/jump.o
 A64_OBJS := $(OBJ)/aarch64/main.o \
             $(patsubst src/%.c,$(OBJ)/aarch64/%.o,$(COMMON_SRCS)) \
-            $(OBJ)/aarch64/arch/aarch64/entry.o
+            $(OBJ)/aarch64/arch/aarch64/entry.o \
+            $(OBJ)/aarch64/arch/aarch64/jump.o
 
-.PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 run run-x86_64 run-aarch64 lint clean FORCE
+.PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 \
+        test-linux-x86_64 test-linux-aarch64 test-elf-x86_64 test-elf-aarch64 \
+        run run-x86_64 run-aarch64 lint clean FORCE
+
+# Tests share qemu/esp, so they must not run concurrently.
+.NOTPARALLEL:
 
 all: x86_64 aarch64
 
@@ -121,6 +129,27 @@ $(BUILD)/kernel_stub_aarch64.efi: $(A64_STUB_OBJS)
 	@mkdir -p $(@D)
 	$(LLD_LINK) $(LDFLAGS_COMMON) $(A64_LDFLAGS) /out:$@ $^
 
+# Bare-metal test OS payload for the ELF backend.
+$(OBJ)/x86_64/test/test_os.o: test/test_os.c include/funuefi/bootinfo.h
+	@mkdir -p $(@D)
+	$(CLANG) --target=x86_64-unknown-none-elf -ffreestanding -fno-builtin \
+		-fno-stack-protector -fno-pic -fno-pie -mno-red-zone -Iinclude \
+		-c $< -o $@
+
+$(OBJ)/aarch64/test/test_os.o: test/test_os.c include/funuefi/bootinfo.h
+	@mkdir -p $(@D)
+	$(CLANG) --target=aarch64-unknown-none-elf -ffreestanding -fno-builtin \
+		-fno-stack-protector -fno-pic -fno-pie -mgeneral-regs-only -Iinclude \
+		-c $< -o $@
+
+$(BUILD)/test_os_x86_64.elf: $(OBJ)/x86_64/test/test_os.o test/test_os_x86_64.ld
+	@mkdir -p $(@D)
+	$(LD_LLD) -T test/test_os_x86_64.ld --build-id=none -o $@ $<
+
+$(BUILD)/test_os_aarch64.elf: $(OBJ)/aarch64/test/test_os.o test/test_os_aarch64.ld
+	@mkdir -p $(@D)
+	$(LD_LLD) -T test/test_os_aarch64.ld --build-id=none -o $@ $<
+
 $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI: $(BUILD)/BOOTX64.EFI
 	@mkdir -p $(@D)
 	cp $< $@
@@ -136,17 +165,33 @@ $(ESP_DIR)/loader/loader.conf: assets/loader/loader.conf
 esp: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI \
      $(ESP_DIR)/loader/loader.conf
 
-test-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/loader/loader.conf \
-             $(BUILD)/kernel_stub_x86_64.efi
-	@mkdir -p $(ESP_DIR)/kernel
-	cp $(BUILD)/kernel_stub_x86_64.efi $(ESP_DIR)/kernel/vmlinuz
-	./ci/smoke-test.sh x86_64
+test-x86_64: test-linux-x86_64 test-elf-x86_64
 
-test-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(ESP_DIR)/loader/loader.conf \
-              $(BUILD)/kernel_stub_aarch64.efi
-	@mkdir -p $(ESP_DIR)/kernel
+test-aarch64: test-linux-aarch64 test-elf-aarch64
+
+test-linux-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(BUILD)/kernel_stub_x86_64.efi
+	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
+	cp $(BUILD)/kernel_stub_x86_64.efi $(ESP_DIR)/kernel/vmlinuz
+	cp assets/loader/loader.conf $(ESP_DIR)/loader/loader.conf
+	./ci/smoke-test.sh x86_64 linux
+
+test-linux-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(BUILD)/kernel_stub_aarch64.efi
+	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
 	cp $(BUILD)/kernel_stub_aarch64.efi $(ESP_DIR)/kernel/vmlinuz
-	./ci/smoke-test.sh aarch64
+	cp assets/loader/loader.conf $(ESP_DIR)/loader/loader.conf
+	./ci/smoke-test.sh aarch64 linux
+
+test-elf-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(BUILD)/test_os_x86_64.elf
+	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
+	cp $(BUILD)/test_os_x86_64.elf $(ESP_DIR)/kernel/testos.elf
+	cp assets/test/loader-elf.conf $(ESP_DIR)/loader/loader.conf
+	./ci/smoke-test.sh x86_64 elf
+
+test-elf-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(BUILD)/test_os_aarch64.elf
+	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
+	cp $(BUILD)/test_os_aarch64.elf $(ESP_DIR)/kernel/testos.elf
+	cp assets/test/loader-elf.conf $(ESP_DIR)/loader/loader.conf
+	./ci/smoke-test.sh aarch64 elf
 
 test: test-x86_64 test-aarch64
 

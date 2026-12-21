@@ -22,4 +22,15 @@ FunBootLinux (
   IN CONST FUNUEFI_CONFIG_ENTRY *Entry
   );
 
+//
+// Load an ELF64 executable, exit boot services and jump to its entry point.
+// The entry point receives a FUNUEFI_BOOT_INFO pointer (RDI on x86_64,
+// X0 on AArch64).
+//
+EFI_STATUS
+FunBootElf (
+  IN EFI_FILE_PROTOCOL          *Root,
+  IN CONST FUNUEFI_CONFIG_ENTRY *Entry
+  );
+
 #endif

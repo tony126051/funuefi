@@ -21,8 +21,7 @@ FunBootEntry (
   }
 
   if (FunStrEqual (Entry->Loader, L"elf")) {
-    FunPrint (L"  ELF backend is not implemented yet\r\n");
-    return EFI_UNSUPPORTED;
+    return FunBootElf (Root, Entry);
   }
 
   FunPrint (L"  unknown loader type: %s\r\n", Entry->Loader);
