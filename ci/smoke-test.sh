@@ -35,7 +35,9 @@ mkdir -p "$ROOT/build"
 
 # QEMU keeps running after the application returns to the firmware, so the
 # timeout is expected; only the markers in the captured serial output matter.
-timeout "${QEMU_TIMEOUT:-90}" "$runner" >"$log" 2>&1 || true
+# stdin is redirected because QEMU's stdio chardev stalls when stdin is a
+# terminal while stdout is redirected to a file (as happens under `make test`).
+timeout "${QEMU_TIMEOUT:-90}" "$runner" </dev/null >"$log" 2>&1 || true
 
 failed=0
 for marker in "${markers[@]}"; do

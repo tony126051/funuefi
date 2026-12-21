@@ -140,6 +140,16 @@
 
 ## 進度記錄
 
+### 2026-12-21 — x86_64 測試偶發失敗:根因與修正
+
+| 項目 | 內容 |
+| --- | --- |
+| 現象 | 在互動式終端機執行 `make test` 時,x86_64 失敗且 `build/qemu-x86_64.log` 為 0 bytes |
+| 根因 | QEMU `-serial stdio`:當 **stdin 是 TTY、stdout 被重導到檔案** 時,QEMU 卡住且無任何輸出 |
+| 驗證 | pty + stdout→檔案:0 bytes;pty + stdin `/dev/null`:605 bytes |
+| 修正 | `ci/smoke-test.sh` 啟動 QEMU 時固定 `</dev/null` |
+| 結果 | 在 pty 下 `make test` → `PASS: x86_64`、`PASS: aarch64` |
+
 ### 2026-12-21 — x86_64 測試偶發失敗(無法重現)
 
 | 項目 | 內容 |
