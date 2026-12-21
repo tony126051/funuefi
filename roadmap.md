@@ -103,7 +103,8 @@
 - [x] 選單項目由設定檔定義(`[entry]` 區塊)
 - [x] high-half ELF(`load_offset`:載入/entry 使用物理位址)
 - [x] ArceOS AArch64 helloworld 開機成功(`bootarg = fdt`,AAVMF 無 FDT table 時傳 0)
-- [ ] ArceOS x86_64(multiboot handoff)
+- [x] ArceOS x86_64 Multiboot1 handoff(進入 kernel,自有 GDT/IDT/CR3)
+- [ ] ArceOS x86_64 helloworld 輸出可見
 
 **Gate M4**
 
@@ -145,6 +146,31 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — Multiboot1 handoff(x86_64):ArceOS 進入 kernel
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4(ArceOS x86_64) |
+| 驗證 | serial 出現 `TSC frequency: 4000 MHz`;monitor 顯示 ArceOS 自有 GDT/IDT/CR3、CPU 在 idle `HLT` |
+| Commit | `eb4d943` |
+
+**實作**
+
+- `bootarg = multiboot`:ELF backend 建 Multiboot1 info(mmap、mem_lower/upper、boot loader name)。
+- `src/arch/x86_64/multiboot.S`:64-bit → 32-bit protected mode trampoline(依序清 `CR0.PG`、`EFER.LME`、`CR4.PAE`),`EAX=0x2BADB002`、`EBX=info`。
+- info/mmap 緩衝區在 UEFI memory map 中標為 reserved,避免被目標 kernel 覆寫。
+
+**診斷**
+
+- ArceOS x86_64 ELF 為 high-half(`_start = 0xffff800000200000`),以 `load_offset = 0xffff800000000000` 載入至 `0x200000`。
+- Multiboot header flags `0x10002`(memory info + a.out kludge),entry `0x200000`。
+- 原生 QEMU multiboot 在此環境無法啟動(`fread() failed`),無法做基準比較。
+
+**已知事項**
+
+- `Hello, world!` 尚未出現在 serial;CPU 最後進入 ArceOS idle。可能是 console 或 task 排程問題。
+- 需要額外 marker 才能確認 helloworld app 是否執行。
 
 ### 2026-12-21 — ArceOS AArch64 由 funuefi 開機成功 ✅
 

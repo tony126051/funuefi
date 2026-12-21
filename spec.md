@@ -324,7 +324,8 @@ typedef struct {
 - [x] Boot info 傳遞(memory map / ACPI RSDP / FDT)
 - [x] high-half kernel(`load_offset`:載入到 `vaddr - offset`,跳 `entry - offset`,OS 自行建立 MMU)
 - [x] ArceOS AArch64 helloworld 由 funuefi 開機(`bootarg = fdt`;AAVMF 無 FDT table 時傳 0)
-- [ ] arceos x86_64(multiboot handoff)
+- [x] Multiboot1 handoff x86_64(ArceOS 進入 kernel,自有 GDT/IDT/CR3)
+- [ ] ArceOS x86_64 helloworld 輸出可見
 
 ---
 
