@@ -2,7 +2,7 @@
 
 跨架構(x86_64 / AArch64)的 UEFI 開機載入器。
 
-目前進度:**M1** — 在 QEMU + OVMF/AAVMF 上載入並輸出 hello 訊息。
+目前進度:**M3** — UEFI 服務層(console、記憶體、檔案系統、事件);x86_64 已於 QEMU 驗證,AArch64 執行驗證待 CI。
 
 相關文件:[spec.md](./spec.md) · [roadmap.md](./roadmap.md) · [docs/ABI.md](./docs/ABI.md)
 
@@ -47,11 +47,17 @@ make esp
 ## 目錄結構
 
 ```
+include/funuefi/        共用 header(console、file、mem、event、uefi)
 src/
-  main.c               共用進入點 efi_main
-  arch/x86_64/entry.S  MS x64 ABI 入口
-  arch/aarch64/entry.S AAPCS64 入口
-  lib/mem.c             freestanding memcpy/memset/memmove/memcmp
+  main.c                efi_main:初始化與 M1/M3 demo
+  arch/x86_64/entry.S   MS x64 ABI 入口
+  arch/aarch64/entry.S  AAPCS64 入口
+  lib/mem.c             freestanding mem* + pool/page 包裝
+  lib/console.c         ConOut 包裝與格式化輸出
+  lib/file.c            SimpleFileSystem 讀檔、列目錄
+  lib/event.c           Stall、鍵盤等待
+  lib/uefi.c            全域 gST/gBS/gRT
+assets/loader/          ESP 上的示範設定檔
 qemu/                   QEMU 啟動腳本與 ESP 目錄
 ci/                     自動化煙霧測試
 docs/                   技術筆記(ABI)

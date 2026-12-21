@@ -2,7 +2,7 @@
 
 - **版本**: v0.1 (Draft)
 - **日期**: 2026-12-21
-- **狀態**: M1 建置完成;x86_64 已於 QEMU 驗證,AArch64 執行驗證待 CI
+- **狀態**: M3 服務層完成(x86_64 已於 QEMU 驗證);AArch64 執行驗證待 CI
 - **相關文件**: [roadmap.md](./roadmap.md)、[docs/ABI.md](./docs/ABI.md)
 
 ---
@@ -154,9 +154,10 @@ src/
     x86_64/entry.S      # MS x64 ABI 入口
     aarch64/entry.S     # AAPCS64 入口
   lib/
-    mem.c               # freestanding memcpy/memset/memmove/memcmp
-    console.c           # (M3) ConOut 包裝
-    file.c              # (M3) SimpleFileSystem 讀檔
+    mem.c               # freestanding mem* + pool/page 配置包裝
+    console.c           # ConOut 包裝與格式化輸出
+    file.c              # SimpleFileSystem 讀檔、列目錄
+    event.c             # Stall、鍵盤事件與逾時等待
   loader/
     menu.c              # (M4) 選單
     backend.h           # (M4) loader_backend { probe, load }
@@ -246,6 +247,16 @@ typedef struct {
 - [ ] AArch64:QEMU/AAVMF 開機並輸出 `funuefi: Hello from aarch64 UEFI!`(CI)
 - [x] 兩個 `.EFI` 皆為 PE32+、Subsystem 10
 - [x] `make clean && make all` 可重建
+
+### M3
+
+- [x] 可列舉 ESP 根目錄(`EFI [dir]`、`loader [dir]`)
+- [x] 可讀取 `loader\loader.conf` 並完整輸出內容(130 bytes)
+- [x] `FunPrint` 支援 `%s`/`%a`/`%c`/`%d`/`%u`/`%x`/`%X`/`%p`/`%%`
+- [x] 記憶體 pool/page 配置與釋放包裝 API
+- [x] 鍵盤讀取與逾時等待 API
+- [ ] AArch64 執行驗證(CI)
+- [ ] 記憶體洩漏量測
 
 ---
 

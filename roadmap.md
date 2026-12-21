@@ -60,10 +60,10 @@
 **目標**:讓 CI 成為可信賴的品質關卡。
 
 - [ ] CI 在 GitHub 實際跑過並綠燈(雙架構)
-- [ ] 加入 `shellcheck`(QEMU/CI 腳本)
-- [ ] 建置產物上傳(artifact)
-- [ ] README 補上 CI 狀態徽章
-- [ ] 版本號機制(`--version` 輸出或 build info)
+- [x] 加入 `shellcheck`(`make lint` + CI)
+- [x] 建置產物上傳(artifact)
+- [ ] README 補上 CI 狀態徽章(尚無遠端 repo)
+- [x] 版本號機制(`funuefi <version> (git <rev>)` 於開機時輸出)
 
 **Gate M2**
 
@@ -76,16 +76,16 @@
 
 **目標**:建立 loader 需要的系統服務抽象。
 
-- [ ] `lib/console.c`:ConOut 包裝(Print、Clear、游標)
-- [ ] `lib/mem.c`:`AllocatePool`/`FreePool`/`AllocatePages` 包裝
-- [ ] `lib/file.c`:SimpleFileSystem 開檔、讀檔、列目錄
-- [ ] `lib/event.c`:Timer/Event 包裝
+- [x] `lib/console.c`:ConOut 包裝(Print、Clear、游標)
+- [x] `lib/mem.c`:`AllocatePool`/`FreePool`/`AllocatePages` 包裝
+- [x] `lib/file.c`:SimpleFileSystem 開檔、讀檔、列目錄
+- [x] `lib/event.c`:Timer/Event 包裝(Stall、按鍵等待、逾時)
 - [ ] `lib/gfx.c`(選配):GOP 文字渲染
 
 **Gate M3**
 
-- [ ] 可在 ESP 上列出目錄、讀取任意檔案並輸出內容
-- [ ] 記憶體配置/釋放無洩漏(可用 QEMU 觀察)
+- [x] 可在 ESP 上列出目錄、讀取任意檔案並輸出內容
+- [ ] 記憶體配置/釋放無洩漏(可用 QEMU 觀察;尚未量測)
 
 ---
 
@@ -139,6 +139,44 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — M3 服務層完成(x86_64 ✅)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M3(與 M2 部分項目) |
+| 驗證 | `make all` ✅ 雙架構;`make test-x86_64` ✅(QEMU/OVMF);`make lint` SKIP(本機無 shellcheck) |
+| Commit | `183bbcd` M3 實作 |
+
+**變更**
+
+- `include/funuefi/{uefi,console,mem,file,event}.h` 與對應 `src/lib/*.c`。
+- `uefi.c`:全域 `gST`/`gBS`/`gRT`/`gImageHandle` 與 `FunInitialize`。
+- `console.c`:`FunPrint`(`%s`/`%a`/`%c`/`%d`/`%u`/`%x`/`%X`/`%p`/`%%`)、清除畫面、游標定位。
+- `file.c`:`FunOpenRoot`(LoadedImage → DeviceHandle → SFS)、`FunOpenFile`、`FunReadFile`、`FunListDirectory`。
+- `event.c`:`FunStall`、`FunReadKey`、`FunWaitForKey`(timer event + `WaitForEvent`)。
+- `mem.c`:新增 pool/page 配置與釋放包裝。
+- `assets/loader/loader.conf`:由 `make esp` / `make test` 佈署到 ESP。
+- Makefile:版本與 git revision 以 generated header 嵌入;`lint` target;ESP 檔案規則。
+- CI:加入 shellcheck 與 artifact 上傳。
+- `ci/smoke-test.sh`:同時檢查 hello 與 `M3 services OK` marker。
+
+**QEMU 驗證輸出(x86_64)**
+
+- 版本列:`funuefi 0.1.0 (git ...)`
+- ESP 根目錄:`EFI [dir]`、`loader [dir]`
+- `loader.conf (130 bytes)` 完整內容
+- `funuefi: M3 services OK`
+
+**問題與修正**
+
+- `%a` 原本使用 128 字元暫存緩衝,超過 127 字元的字串被截斷(loader.conf 只印到 `default = lin`);改為 63 字元分段輸出後完整印出 130 bytes。
+
+**已知事項**
+
+- AArch64 仍只完成建置與靜態檢查,執行測試待 CI。
+- `FunWaitForKey` 尚無 QEMU 互動測試(M4 選單會用到)。
+- 記憶體洩漏尚未量測。
 
 ### 2026-12-21 — 專案啟動與 M1 完成(x86_64 ✅ / AArch64 建置 ✅)
 
