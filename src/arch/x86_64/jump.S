@@ -1,8 +1,8 @@
 # funuefi - jump to a loaded OS entry point
 #
-# VOID FunJumpToEntry (FUNUEFI_BOOT_INFO *BootInfo, UINTN Entry);
-# Microsoft x64 ABI: RCX = BootInfo, RDX = Entry.
-# The OS entry point follows the System V ABI: RDI = BootInfo.
+# VOID FunJumpToEntry (UINTN Argument, UINTN Entry);
+# Microsoft x64 ABI: RCX = Argument, RDX = Entry.
+# The OS entry point follows the System V ABI: RDI = Argument.
 
     .text
     .globl FunJumpToEntry

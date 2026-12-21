@@ -12,6 +12,7 @@
 #define FUNUEFI_LOADER_SIZE      16
 #define FUNUEFI_PATH_SIZE       128
 #define FUNUEFI_OPTIONS_SIZE    128
+#define FUNUEFI_BOOTARG_SIZE     16
 
 typedef struct {
   CHAR16  Id[FUNUEFI_ID_SIZE];
@@ -19,6 +20,7 @@ typedef struct {
   CHAR16  Loader[FUNUEFI_LOADER_SIZE];
   CHAR16  Path[FUNUEFI_PATH_SIZE];
   CHAR16  Options[FUNUEFI_OPTIONS_SIZE];
+  CHAR16  BootArg[FUNUEFI_BOOTARG_SIZE];
 } FUNUEFI_CONFIG_ENTRY;
 
 typedef struct {
@@ -45,6 +47,7 @@ FunConfigDefaults (
 //   loader = linux       # backend: linux | elf
 //   path = \kernel\vmlinuz
 //   options = console=ttyS0
+//   bootarg = bootinfo   # ELF backend argument: bootinfo | fdt
 //
 // Unknown keys and malformed lines are ignored. Entries without an id or a
 // path are dropped.

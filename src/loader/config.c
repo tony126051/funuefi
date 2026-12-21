@@ -180,6 +180,8 @@ FunParseLine (
     FunAsciiToStr16 (Value, (*CurrentEntry)->Path, FUNUEFI_PATH_SIZE);
   } else if (FunAsciiEqual (Key, "options")) {
     FunAsciiToStr16 (Value, (*CurrentEntry)->Options, FUNUEFI_OPTIONS_SIZE);
+  } else if (FunAsciiEqual (Key, "bootarg")) {
+    FunAsciiToStr16 (Value, (*CurrentEntry)->BootArg, FUNUEFI_BOOTARG_SIZE);
   }
 }
 
@@ -272,6 +274,13 @@ FunLoadConfig (
         Config->Entries[Read].Loader,
         L"linux",
         FUNUEFI_LOADER_SIZE
+        );
+    }
+    if (Config->Entries[Read].BootArg[0] == 0) {
+      FunStrCopy (
+        Config->Entries[Read].BootArg,
+        L"bootinfo",
+        FUNUEFI_BOOTARG_SIZE
         );
     }
     if (Write != Read) {

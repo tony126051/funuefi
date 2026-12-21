@@ -1,8 +1,8 @@
 // funuefi - jump to a loaded OS entry point
 //
-// VOID FunJumpToEntry (FUNUEFI_BOOT_INFO *BootInfo, UINTN Entry);
-// AAPCS64: x0 = BootInfo, x1 = Entry.
-// The OS entry point receives x0 = BootInfo.
+// VOID FunJumpToEntry (UINTN Argument, UINTN Entry);
+// AAPCS64: x0 = Argument, x1 = Entry.
+// The OS entry point receives x0 = Argument.
 
     .text
     .globl FunJumpToEntry

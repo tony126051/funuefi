@@ -16,6 +16,7 @@
 #include <funuefi/file.h>
 #include <funuefi/loader.h>
 #include <funuefi/mem.h>
+#include <funuefi/string.h>
 #include <funuefi/uefi.h>
 
 #define FUNUEFI_PT_LOAD          1
@@ -72,8 +73,8 @@ STATIC EFI_GUID  mFdtTableGuid = {
 NORETURN
 VOID
 FunJumpToEntry (
-  IN FUNUEFI_BOOT_INFO  *BootInfo,
-  IN UINTN               Entry
+  IN UINTN  Argument,
+  IN UINTN  Entry
   );
 
 STATIC
@@ -355,6 +356,7 @@ FunBootElf (
   UINTN                   FileSize;
   FUNUEFI_ELF64_HEADER   *Elf;
   UINTN                   EntryPoint;
+  UINTN                   BootArgument;
 
   File     = NULL;
   FileData = NULL;
@@ -404,6 +406,20 @@ FunBootElf (
   }
   mBootInfo.Fdt = FunFindConfigurationTable (&mFdtTableGuid);
 
+  //
+  // The entry argument is either our boot info structure or the device
+  // tree (e.g. ArceOS on AArch64 expects x0 = DTB).
+  //
+  if (FunStrEqual (Entry->BootArg, L"fdt")) {
+    if (mBootInfo.Fdt == 0) {
+      FunPrint (L"  bootarg = fdt, but no device tree was found\r\n");
+      return EFI_NOT_FOUND;
+    }
+    BootArgument = (UINTN)mBootInfo.Fdt;
+  } else {
+    BootArgument = (UINTN)&mBootInfo;
+  }
+
   FunPrint (L"Exiting boot services...\r\n");
   Status = FunExitBootServices (&mBootInfo);
   if (EFI_ERROR (Status)) {
@@ -414,7 +430,7 @@ FunBootElf (
   //
   // No UEFI services are available from here on.
   //
-  FunJumpToEntry (&mBootInfo, EntryPoint);
+  FunJumpToEntry (BootArgument, EntryPoint);
 
   return EFI_LOAD_ERROR;
 }
