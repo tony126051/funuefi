@@ -6,10 +6,26 @@
 
 #define FUNUEFI_DEFAULT_TIMEOUT  5
 #define FUNUEFI_DEFAULT_ID_SIZE  64
+#define FUNUEFI_MAX_ENTRIES      8
+#define FUNUEFI_ID_SIZE          32
+#define FUNUEFI_TITLE_SIZE       64
+#define FUNUEFI_LOADER_SIZE      16
+#define FUNUEFI_PATH_SIZE       128
+#define FUNUEFI_OPTIONS_SIZE    128
 
 typedef struct {
-  UINTN   TimeoutSeconds;
-  CHAR16  DefaultId[FUNUEFI_DEFAULT_ID_SIZE];
+  CHAR16  Id[FUNUEFI_ID_SIZE];
+  CHAR16  Title[FUNUEFI_TITLE_SIZE];
+  CHAR16  Loader[FUNUEFI_LOADER_SIZE];
+  CHAR16  Path[FUNUEFI_PATH_SIZE];
+  CHAR16  Options[FUNUEFI_OPTIONS_SIZE];
+} FUNUEFI_CONFIG_ENTRY;
+
+typedef struct {
+  UINTN                TimeoutSeconds;
+  CHAR16               DefaultId[FUNUEFI_DEFAULT_ID_SIZE];
+  UINTN                EntryCount;
+  FUNUEFI_CONFIG_ENTRY Entries[FUNUEFI_MAX_ENTRIES];
 } FUNUEFI_CONFIG;
 
 VOID
@@ -18,10 +34,20 @@ FunConfigDefaults (
   );
 
 //
-// Parse a simple key = value configuration file:
+// Parse a loader.conf:
+//
 //   timeout = 3          # seconds, 0 disables the countdown
-//   default = services   # entry id (or numeric index)
-// Unknown keys and malformed lines are ignored.
+//   default = linux      # entry id (or numeric index)
+//
+//   [entry]
+//   id = linux
+//   title = Linux kernel
+//   loader = linux       # backend: linux | elf
+//   path = \kernel\vmlinuz
+//   options = console=ttyS0
+//
+// Unknown keys and malformed lines are ignored. Entries without an id or a
+// path are dropped.
 //
 EFI_STATUS
 FunLoadConfig (

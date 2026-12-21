@@ -3,7 +3,7 @@
 
   M1: print a hello message on the UEFI console.
   M3: exercise the UEFI service layer (console, memory, file system, events).
-  M4: text boot menu driven by loader.conf.
+  M4: text boot menu and Linux EFI stub loading.
 **/
 
 #include <Uefi.h>
@@ -11,6 +11,7 @@
 #include <funuefi/console.h>
 #include <funuefi/event.h>
 #include <funuefi/file.h>
+#include <funuefi/loader.h>
 #include <funuefi/mem.h>
 #include <funuefi/menu.h>
 #include <funuefi/uefi.h>
@@ -32,60 +33,33 @@
   #error "Unsupported architecture"
 #endif
 
-STATIC CONST FUNUEFI_MENU_ENTRY  mMenuEntries[] = {
+STATIC CONST FUNUEFI_MENU_ENTRY  mBuiltinEntries[] = {
   { L"services", L"UEFI services demo", L"List the ESP and read loader.conf" },
   { L"reboot",   L"Reboot",             L"Reset the machine" },
   { L"shutdown", L"Shutdown",           L"Power off the machine" }
 };
 
-STATIC CONST FUNUEFI_MENU  mMenu = {
-  L"funuefi boot menu",
-  sizeof (mMenuEntries) / sizeof (mMenuEntries[0]),
-  mMenuEntries
-};
+#define FUNUEFI_BUILTIN_COUNT  (sizeof (mBuiltinEntries) / sizeof (mBuiltinEntries[0]))
 
-STATIC
-VOID
-FunLoadMenuConfig (
-  OUT FUNUEFI_CONFIG  *Config
-  )
-{
-  EFI_STATUS         Status;
-  EFI_FILE_PROTOCOL *Root;
-
-  FunConfigDefaults (Config);
-
-  Root   = NULL;
-  Status = FunOpenRoot (&Root);
-  if (EFI_ERROR (Status)) {
-    return;
-  }
-
-  //
-  // A missing or malformed loader.conf simply keeps the defaults.
-  //
-  FunLoadConfig (Root, L"loader\\loader.conf", Config);
-  Root->Close (Root);
-}
+//
+// Large loader structures live in static storage: keeping them off the stack
+// avoids the Windows ARM64 ABI stack probe (__chkstk), which freestanding
+// images do not provide.
+//
+STATIC FUNUEFI_CONFIG      mConfig;
+STATIC FUNUEFI_MENU_ENTRY  mMenuEntries[FUNUEFI_MAX_ENTRIES + FUNUEFI_BUILTIN_COUNT];
+STATIC FUNUEFI_MENU        mMenu;
 
 STATIC
 EFI_STATUS
 FunServicesDemo (
-  VOID
+  IN EFI_FILE_PROTOCOL  *Root
   )
 {
   EFI_STATUS         Status;
-  EFI_FILE_PROTOCOL *Root;
   EFI_FILE_PROTOCOL *File;
   VOID              *Data;
   UINTN              Size;
-
-  Root   = NULL;
-  Status = FunOpenRoot (&Root);
-  if (EFI_ERROR (Status)) {
-    FunPrint (L"  open ESP root failed: %x\r\n", (UINTN)Status);
-    return Status;
-  }
 
   FunPrint (L"ESP root:\r\n");
   Status = FunListDirectory (Root);
@@ -97,22 +71,22 @@ FunServicesDemo (
   Status = FunOpenFile (Root, L"loader\\loader.conf", &File);
   if (EFI_ERROR (Status)) {
     FunPrint (L"  open loader\\loader.conf failed: %x\r\n", (UINTN)Status);
-  } else {
-    Data   = NULL;
-    Size   = 0;
-    Status = FunReadFile (File, &Data, &Size);
-    File->Close (File);
-    if (EFI_ERROR (Status)) {
-      FunPrint (L"  read loader.conf failed: %x\r\n", (UINTN)Status);
-    } else {
-      FunPrint (L"loader.conf (%u bytes):\r\n%a\r\n", Size, (CHAR8 *)Data);
-      FunFreePool (Data);
-    }
+    return Status;
   }
 
-  Root->Close (Root);
+  Data   = NULL;
+  Size   = 0;
+  Status = FunReadFile (File, &Data, &Size);
+  File->Close (File);
+  if (EFI_ERROR (Status)) {
+    FunPrint (L"  read loader.conf failed: %x\r\n", (UINTN)Status);
+    return Status;
+  }
 
-  return Status;
+  FunPrint (L"loader.conf (%u bytes):\r\n%a\r\n", Size, (CHAR8 *)Data);
+  FunFreePool (Data);
+
+  return EFI_SUCCESS;
 }
 
 EFI_STATUS
@@ -122,9 +96,12 @@ efi_main (
   IN EFI_SYSTEM_TABLE  *SystemTable
   )
 {
-  EFI_STATUS      Status;
-  FUNUEFI_CONFIG  Config;
-  UINTN           Selected;
+  EFI_STATUS          Status;
+  EFI_FILE_PROTOCOL  *Root;
+  UINTN               EntryCount;
+  UINTN               BuiltinBase;
+  UINTN               Index;
+  UINTN               Selected;
 
   Status = FunInitialize (ImageHandle, SystemTable);
   if (EFI_ERROR (Status)) {
@@ -139,40 +116,76 @@ efi_main (
     (UINTN)gST->FirmwareRevision
     );
 
-  FunLoadMenuConfig (&Config);
+  Root   = NULL;
+  Status = FunOpenRoot (&Root);
+  if (EFI_ERROR (Status)) {
+    FunPrint (L"funuefi: no ESP: %x\r\n", (UINTN)Status);
+    FunConfigDefaults (&mConfig);
+  } else {
+    FunLoadConfig (Root, L"loader\\loader.conf", &mConfig);
+  }
+
+  //
+  // Config entries first, then the built-in actions.
+  //
+  EntryCount = 0;
+  for (Index = 0; Index < mConfig.EntryCount; Index++) {
+    mMenuEntries[EntryCount].Id          = mConfig.Entries[Index].Id;
+    mMenuEntries[EntryCount].Title       = mConfig.Entries[Index].Title;
+    mMenuEntries[EntryCount].Description = mConfig.Entries[Index].Path;
+    EntryCount++;
+  }
+  BuiltinBase = EntryCount;
+  for (Index = 0; Index < FUNUEFI_BUILTIN_COUNT; Index++) {
+    mMenuEntries[EntryCount++] = mBuiltinEntries[Index];
+  }
+
+  mMenu.Title      = L"funuefi boot menu";
+  mMenu.EntryCount = EntryCount;
+  mMenu.Entries    = mMenuEntries;
 
   Selected = 0;
   Status   = FunMenuRun (
                &mMenu,
-               Config.TimeoutSeconds,
-               Config.DefaultId,
+               mConfig.TimeoutSeconds,
+               mConfig.DefaultId,
                &Selected
                );
   if (EFI_ERROR (Status)) {
     FunPrint (L"funuefi: menu failed: %x\r\n", (UINTN)Status);
-    Selected = 2; // shutdown
+    Selected = BuiltinBase + 2;
   } else {
     FunPrint (
       L"funuefi: M4 menu selected %s (%u)\r\n",
       mMenuEntries[Selected].Id,
       Selected
       );
-    switch (Selected) {
-      case 0:
-        Status = FunServicesDemo ();
+
+    if (Selected < BuiltinBase) {
+      if (Root == NULL) {
+        Status = EFI_NOT_FOUND;
+      } else {
+        Status = FunBootEntry (Root, &mConfig.Entries[Selected]);
+      }
+      FunPrint (L"funuefi: boot returned: %x\r\n", (UINTN)Status);
+    } else if (Selected == BuiltinBase) {
+      if (Root != NULL) {
+        Status = FunServicesDemo (Root);
         FunPrint (
           L"funuefi: M3 services %s\r\n",
           EFI_ERROR (Status) ? L"FAILED" : L"OK"
           );
-        break;
-      case 1:
-        FunStall (100 * 1000);
-        gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
-        break;
-      default:
-        Status = EFI_SUCCESS;
-        break;
+      }
+    } else if (Selected == BuiltinBase + 1) {
+      FunStall (100 * 1000);
+      gRT->ResetSystem (EfiResetCold, EFI_SUCCESS, 0, NULL);
+    } else {
+      Status = EFI_SUCCESS;
     }
+  }
+
+  if (Root != NULL) {
+    Root->Close (Root);
   }
 
   //

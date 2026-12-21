@@ -1,10 +1,11 @@
 /** @file
-  loader.conf parser (timeout / default).
+  loader.conf parser (timeout / default / [entry] sections).
 **/
 
 #include <funuefi/config.h>
 #include <funuefi/file.h>
 #include <funuefi/mem.h>
+#include <funuefi/string.h>
 
 STATIC
 BOOLEAN
@@ -13,6 +14,29 @@ FunIsSpace (
   )
 {
   return (Char == ' ') || (Char == '\t') || (Char == '\r');
+}
+
+STATIC
+CHAR8 *
+FunTrim (
+  IN CHAR8  *String
+  )
+{
+  CHAR8  *End;
+
+  while (FunIsSpace (*String)) {
+    String++;
+  }
+
+  End = String;
+  while (*End != 0) {
+    End++;
+  }
+  while ((End > String) && FunIsSpace (End[-1])) {
+    *--End = 0;
+  }
+
+  return String;
 }
 
 STATIC
@@ -31,6 +55,24 @@ FunAsciiEqual (
   }
 
   return *A == *B;
+}
+
+STATIC
+VOID
+FunAsciiToStr16 (
+  IN CONST CHAR8  *Source,
+  OUT CHAR16       *Dest,
+  IN UINTN          DestSize
+  )
+{
+  UINTN  Index;
+
+  Index = 0;
+  while ((Source[Index] != 0) && (Index < DestSize - 1)) {
+    Dest[Index] = (CHAR16)(UINT8)Source[Index];
+    Index++;
+  }
+  Dest[Index] = 0;
 }
 
 STATIC
@@ -64,15 +106,15 @@ FunParseUint (
 STATIC
 VOID
 FunParseLine (
-  IN CHAR8            *Line,
-  IN OUT FUNUEFI_CONFIG  *Config
+  IN CHAR8                  *Line,
+  IN OUT FUNUEFI_CONFIG     *Config,
+  IN OUT FUNUEFI_CONFIG_ENTRY  **CurrentEntry
   )
 {
   CHAR8  *Key;
   CHAR8  *Value;
   CHAR8  *Cursor;
   UINTN   Number;
-  UINTN   Index;
 
   //
   // Strip comments.
@@ -84,11 +126,20 @@ FunParseLine (
     }
   }
 
-  Key = Line;
-  while (FunIsSpace (*Key)) {
-    Key++;
-  }
+  Key = FunTrim (Line);
   if (*Key == 0) {
+    return;
+  }
+
+  if (*Key == '[') {
+    if (FunAsciiEqual (Key, "[entry]") &&
+        (Config->EntryCount < FUNUEFI_MAX_ENTRIES)) {
+      *CurrentEntry = &Config->Entries[Config->EntryCount];
+      **CurrentEntry = (FUNUEFI_CONFIG_ENTRY){ 0 };
+      Config->EntryCount++;
+    } else {
+      *CurrentEntry = NULL;
+    }
     return;
   }
 
@@ -101,37 +152,34 @@ FunParseLine (
   }
   *Value++ = 0;
 
-  //
-  // Trim the key and the value.
-  //
-  Cursor = Key;
-  while ((*Cursor != 0) && !FunIsSpace (*Cursor)) {
-    Cursor++;
-  }
-  *Cursor = 0;
-
-  while (FunIsSpace (*Value)) {
-    Value++;
-  }
-  Cursor = Value;
-  while (*Cursor != 0) {
-    Cursor++;
-  }
-  while ((Cursor > Value) && FunIsSpace (Cursor[-1])) {
-    *--Cursor = 0;
-  }
+  Key   = FunTrim (Key);
+  Value = FunTrim (Value);
 
   if (FunAsciiEqual (Key, "timeout")) {
     if (FunParseUint (Value, &Number)) {
       Config->TimeoutSeconds = (Number > 3600) ? 3600 : Number;
     }
-  } else if (FunAsciiEqual (Key, "default")) {
-    Index = 0;
-    while ((Value[Index] != 0) && (Index < FUNUEFI_DEFAULT_ID_SIZE - 1)) {
-      Config->DefaultId[Index] = (CHAR16)(UINT8)Value[Index];
-      Index++;
-    }
-    Config->DefaultId[Index] = 0;
+    return;
+  }
+  if (FunAsciiEqual (Key, "default")) {
+    FunAsciiToStr16 (Value, Config->DefaultId, FUNUEFI_DEFAULT_ID_SIZE);
+    return;
+  }
+
+  if (*CurrentEntry == NULL) {
+    return;
+  }
+
+  if (FunAsciiEqual (Key, "id")) {
+    FunAsciiToStr16 (Value, (*CurrentEntry)->Id, FUNUEFI_ID_SIZE);
+  } else if (FunAsciiEqual (Key, "title")) {
+    FunAsciiToStr16 (Value, (*CurrentEntry)->Title, FUNUEFI_TITLE_SIZE);
+  } else if (FunAsciiEqual (Key, "loader")) {
+    FunAsciiToStr16 (Value, (*CurrentEntry)->Loader, FUNUEFI_LOADER_SIZE);
+  } else if (FunAsciiEqual (Key, "path")) {
+    FunAsciiToStr16 (Value, (*CurrentEntry)->Path, FUNUEFI_PATH_SIZE);
+  } else if (FunAsciiEqual (Key, "options")) {
+    FunAsciiToStr16 (Value, (*CurrentEntry)->Options, FUNUEFI_OPTIONS_SIZE);
   }
 }
 
@@ -146,6 +194,7 @@ FunConfigDefaults (
 
   Config->TimeoutSeconds = FUNUEFI_DEFAULT_TIMEOUT;
   Config->DefaultId[0]   = 0;
+  Config->EntryCount     = 0;
 }
 
 EFI_STATUS
@@ -155,12 +204,15 @@ FunLoadConfig (
   OUT FUNUEFI_CONFIG    *Config
   )
 {
-  EFI_STATUS         Status;
-  EFI_FILE_PROTOCOL *File;
-  CHAR8             *Data;
-  UINTN              Size;
-  CHAR8             *Line;
-  CHAR8             *Cursor;
+  EFI_STATUS              Status;
+  EFI_FILE_PROTOCOL      *File;
+  CHAR8                  *Data;
+  UINTN                   Size;
+  CHAR8                  *Line;
+  CHAR8                  *Cursor;
+  FUNUEFI_CONFIG_ENTRY   *CurrentEntry;
+  UINTN                   Read;
+  UINTN                   Write;
 
   if ((Root == NULL) || (Path == NULL) || (Config == NULL)) {
     return EFI_INVALID_PARAMETER;
@@ -182,20 +234,52 @@ FunLoadConfig (
     return Status;
   }
 
-  Line   = Data;
-  Cursor = Data;
+  CurrentEntry = NULL;
+  Line         = Data;
+  Cursor       = Data;
   while ((UINTN)(Cursor - Data) < Size) {
     if (*Cursor == '\n') {
       *Cursor = 0;
-      FunParseLine (Line, Config);
+      FunParseLine (Line, Config, &CurrentEntry);
       Line = Cursor + 1;
     }
     Cursor++;
   }
   if (Line < Data + Size) {
-    FunParseLine (Line, Config);
+    FunParseLine (Line, Config, &CurrentEntry);
   }
 
   FunFreePool (Data);
+
+  //
+  // Fill in defaults and drop incomplete entries.
+  //
+  Write = 0;
+  for (Read = 0; Read < Config->EntryCount; Read++) {
+    if ((Config->Entries[Read].Id[0] == 0) ||
+        (Config->Entries[Read].Path[0] == 0)) {
+      continue;
+    }
+    if (Config->Entries[Read].Title[0] == 0) {
+      FunStrCopy (
+        Config->Entries[Read].Title,
+        Config->Entries[Read].Id,
+        FUNUEFI_TITLE_SIZE
+        );
+    }
+    if (Config->Entries[Read].Loader[0] == 0) {
+      FunStrCopy (
+        Config->Entries[Read].Loader,
+        L"linux",
+        FUNUEFI_LOADER_SIZE
+        );
+    }
+    if (Write != Read) {
+      Config->Entries[Write] = Config->Entries[Read];
+    }
+    Write++;
+  }
+  Config->EntryCount = Write;
+
   return EFI_SUCCESS;
 }

@@ -38,8 +38,10 @@ LDFLAGS_COMMON := /nologo /nodefaultlib /subsystem:efi_application /entry:uefi_e
 X64_LDFLAGS    := /machine:amd64
 A64_LDFLAGS    := /machine:arm64
 
-LIB_SRCS := src/lib/mem.c src/lib/uefi.c src/lib/console.c src/lib/file.c src/lib/event.c
-LOADER_SRCS := src/loader/config.c src/loader/menu.c
+LIB_SRCS := src/lib/mem.c src/lib/uefi.c src/lib/console.c src/lib/file.c \
+            src/lib/event.c src/lib/string.c src/lib/guids.c
+LOADER_SRCS := src/loader/config.c src/loader/menu.c src/loader/loader.c \
+               src/loader/linux_efi.c
 
 COMMON_SRCS := $(LIB_SRCS) $(LOADER_SRCS)
 
@@ -98,6 +100,27 @@ $(OBJ)/aarch64/%.o: src/%.S
 	@mkdir -p $(@D)
 	$(CLANG) -I$(EDK2_INCLUDE) $(A64_CFLAGS) -c $< -o $@
 
+# Test kernel stub: a second UEFI application used as the payload for the
+# Linux EFI stub backend during automated tests.
+X64_STUB_OBJS := $(OBJ)/x86_64/test/kernel_stub.o $(OBJ)/x86_64/arch/x86_64/entry.o
+A64_STUB_OBJS := $(OBJ)/aarch64/test/kernel_stub.o $(OBJ)/aarch64/arch/aarch64/entry.o
+
+$(OBJ)/x86_64/test/kernel_stub.o: test/kernel_stub.c
+	@mkdir -p $(@D)
+	$(CLANG) $(CFLAGS_COMMON) $(X64_CFLAGS) -c $< -o $@
+
+$(OBJ)/aarch64/test/kernel_stub.o: test/kernel_stub.c
+	@mkdir -p $(@D)
+	$(CLANG) $(CFLAGS_COMMON) $(A64_CFLAGS) -c $< -o $@
+
+$(BUILD)/kernel_stub_x86_64.efi: $(X64_STUB_OBJS)
+	@mkdir -p $(@D)
+	$(LLD_LINK) $(LDFLAGS_COMMON) $(X64_LDFLAGS) /out:$@ $^
+
+$(BUILD)/kernel_stub_aarch64.efi: $(A64_STUB_OBJS)
+	@mkdir -p $(@D)
+	$(LLD_LINK) $(LDFLAGS_COMMON) $(A64_LDFLAGS) /out:$@ $^
+
 $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI: $(BUILD)/BOOTX64.EFI
 	@mkdir -p $(@D)
 	cp $< $@
@@ -113,10 +136,16 @@ $(ESP_DIR)/loader/loader.conf: assets/loader/loader.conf
 esp: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI \
      $(ESP_DIR)/loader/loader.conf
 
-test-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/loader/loader.conf
+test-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/loader/loader.conf \
+             $(BUILD)/kernel_stub_x86_64.efi
+	@mkdir -p $(ESP_DIR)/kernel
+	cp $(BUILD)/kernel_stub_x86_64.efi $(ESP_DIR)/kernel/vmlinuz
 	./ci/smoke-test.sh x86_64
 
-test-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(ESP_DIR)/loader/loader.conf
+test-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(ESP_DIR)/loader/loader.conf \
+              $(BUILD)/kernel_stub_aarch64.efi
+	@mkdir -p $(ESP_DIR)/kernel
+	cp $(BUILD)/kernel_stub_aarch64.efi $(ESP_DIR)/kernel/vmlinuz
 	./ci/smoke-test.sh aarch64
 
 test: test-x86_64 test-aarch64

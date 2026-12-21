@@ -7,24 +7,7 @@
 #include <funuefi/console.h>
 #include <funuefi/event.h>
 #include <funuefi/menu.h>
-
-STATIC
-BOOLEAN
-FunStringEqual (
-  IN CONST CHAR16  *A,
-  IN CONST CHAR16  *B
-  )
-{
-  while ((*A != 0) && (*B != 0)) {
-    if (*A != *B) {
-      return FALSE;
-    }
-    A++;
-    B++;
-  }
-
-  return *A == *B;
-}
+#include <funuefi/string.h>
 
 STATIC
 VOID
@@ -87,7 +70,7 @@ FunMenuResolveDefault (
   }
 
   for (Index = 0; Index < Menu->EntryCount; Index++) {
-    if (FunStringEqual (Menu->Entries[Index].Id, DefaultId)) {
+    if (FunStrEqual (Menu->Entries[Index].Id, DefaultId)) {
       return Index;
     }
   }

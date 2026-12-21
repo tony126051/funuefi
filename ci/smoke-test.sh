@@ -10,12 +10,12 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 case "$arch" in
   x86_64)
-    markers=("Hello from x86_64" "M4 menu selected" "M3 services OK")
+    markers=("Hello from x86_64" "M4 menu selected" "test kernel stub running")
     qemu=qemu-system-x86_64
     runner="$ROOT/qemu/run-x86_64.sh"
     ;;
   aarch64)
-    markers=("Hello from aarch64" "M4 menu selected" "M3 services OK")
+    markers=("Hello from aarch64" "M4 menu selected" "test kernel stub running")
     qemu=qemu-system-aarch64
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;

@@ -11,18 +11,6 @@
 #include <funuefi/mem.h>
 #include <funuefi/uefi.h>
 
-STATIC EFI_GUID  mLoadedImageProtocolGuid = {
-  0x5B1B31A1, 0x9562, 0x11D2, { 0x8E, 0x3F, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }
-};
-
-STATIC EFI_GUID  mSimpleFileSystemProtocolGuid = {
-  0x964E5B22, 0x6459, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }
-};
-
-STATIC EFI_GUID  mFileInfoGuid = {
-  0x09576E92, 0x6D3F, 0x11D2, { 0x8E, 0x39, 0x00, 0xA0, 0xC9, 0x69, 0x72, 0x3B }
-};
-
 EFI_STATUS
 FunOpenRoot (
   OUT EFI_FILE_PROTOCOL  **Root
@@ -40,7 +28,7 @@ FunOpenRoot (
   LoadedImage = NULL;
   Status      = gBS->HandleProtocol (
                        gImageHandle,
-                       &mLoadedImageProtocolGuid,
+                       &gEfiLoadedImageProtocolGuid,
                        (VOID **)&LoadedImage
                        );
   if (EFI_ERROR (Status)) {
@@ -53,7 +41,7 @@ FunOpenRoot (
   FileSystem = NULL;
   Status     = gBS->HandleProtocol (
                       LoadedImage->DeviceHandle,
-                      &mSimpleFileSystemProtocolGuid,
+                      &gEfiSimpleFileSystemProtocolGuid,
                       (VOID **)&FileSystem
                       );
   if (EFI_ERROR (Status)) {
@@ -99,7 +87,7 @@ FunReadFile (
 
   Info     = NULL;
   InfoSize = 0;
-  Status   = File->GetInfo (File, &mFileInfoGuid, &InfoSize, NULL);
+  Status   = File->GetInfo (File, &gEfiFileInfoGuid, &InfoSize, NULL);
   if (EFI_ERROR (Status) && (Status != EFI_BUFFER_TOO_SMALL)) {
     return Status;
   }
@@ -112,7 +100,7 @@ FunReadFile (
     return EFI_OUT_OF_RESOURCES;
   }
 
-  Status = File->GetInfo (File, &mFileInfoGuid, &InfoSize, Info);
+  Status = File->GetInfo (File, &gEfiFileInfoGuid, &InfoSize, Info);
   if (EFI_ERROR (Status)) {
     FunFreePool (Info);
     return Status;
