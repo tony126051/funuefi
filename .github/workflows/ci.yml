@@ -1,0 +1,31 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld make git \
+            qemu-system-x86 qemu-system-arm \
+            ovmf qemu-efi-aarch64 mtools
+
+      - name: Fetch EDK2 headers
+        run: make headers
+
+      - name: Build
+        run: make all
+
+      - name: Test x86_64
+        run: make test-x86_64
+
+      - name: Test aarch64
+        run: make test-aarch64

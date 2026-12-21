@@ -1,0 +1,9 @@
+# Build outputs
+build/
+qemu/esp/EFI/
+
+# EDK2 headers (fetched with `make headers`)
+third_party/
+
+# Logs
+*.log
