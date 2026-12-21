@@ -55,6 +55,12 @@ make run-aarch64
 
 可用 `QEMU_DISPLAY=gtk|sdl|none` 指定顯示後端(預設 `gtk`)。
 
+## 驗證畫面
+
+ArceOS helloworld 在 QEMU x86_64 上由 funuefi 以 Multiboot1 handoff 開機(serial console 的實際輸出,渲染為終端機樣式):
+
+![ArceOS x86_64 hello world under funuefi](docs/images/arceos-x86_64-hello.png)
+
 ## 目錄結構
 
 ```
