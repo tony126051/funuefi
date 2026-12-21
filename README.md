@@ -1,5 +1,7 @@
 # funuefi
 
+[![CI](https://github.com/tony126051/funuefi/actions/workflows/ci.yml/badge.svg)](https://github.com/tony126051/funuefi/actions/workflows/ci.yml)
+
 跨架構(x86_64 / AArch64)的 UEFI 開機載入器。
 
 目前進度:**M4 完成** — 選單、Linux EFI stub(真實 kernel 已驗證)、ELF64 + `ExitBootServices`、high-half `load_offset`;AArch64 已成功開機 ArceOS。

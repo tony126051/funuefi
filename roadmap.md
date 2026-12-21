@@ -59,16 +59,16 @@
 
 **目標**:讓 CI 成為可信賴的品質關卡。
 
-- [ ] CI 在 GitHub 實際跑過並綠燈(雙架構)
+- [x] CI 在 GitHub 實際跑過並綠燈(雙架構)
 - [x] 加入 `shellcheck`(`make lint` + CI)
 - [x] 建置產物上傳(artifact)
-- [ ] README 補上 CI 狀態徽章(尚無遠端 repo)
+- [x] README 補上 CI 狀態徽章
 - [x] 版本號機制(`funuefi <version> (git <rev>)` 於開機時輸出)
 
 **Gate M2**
 
-- [ ] push 後 GitHub Actions 雙架構測試通過
-- [ ] 任一架構失敗時 CI 會阻擋
+- [x] push 後 GitHub Actions 雙架構測試通過(run `50821648632`)
+- [x] 任一架構失敗時 CI 會阻擋(同一 job 任一步驟失敗即失敗;run `50821230083` 已示範)
 
 ---
 
@@ -146,6 +146,16 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — Repo 推上 GitHub,CI 雙架構綠燈 ✅(M2 完成)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M2 |
+| 變更 | `origin` = https://github.com/tony126051/funuefi;首次 push |
+| CI | 第一次 run `50821230083` 在 `make lint` 失敗;修正後 run `50821648632` 全綠 |
+| 修正 | `ci/smoke-test.sh`:`qemu=qemu-system-x86_64` → `qemu="qemu-system-$arch"`(值相同,避開 shellcheck 0.9.0 的 SC2100 誤判) |
+| 其他 | README 加上 CI badge |
 
 ### 2026-12-21 — ArceOS x86_64 helloworld 由 funuefi 開機成功 ✅
 
