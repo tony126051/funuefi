@@ -2,7 +2,7 @@
 
 - **版本**: v0.1 (Draft)
 - **日期**: 2026-12-21
-- **狀態**: M3 服務層完成(x86_64 已於 QEMU 驗證);AArch64 執行驗證待 CI
+- **狀態**: M3 服務層完成;x86_64 與 AArch64 皆已於 QEMU 驗證
 - **相關文件**: [roadmap.md](./roadmap.md)、[docs/ABI.md](./docs/ABI.md)
 
 ---
@@ -244,7 +244,7 @@ typedef struct {
 ### M1
 
 - [x] x86_64:QEMU/OVMF 開機並輸出 `funuefi: Hello from x86_64 UEFI!`
-- [ ] AArch64:QEMU/AAVMF 開機並輸出 `funuefi: Hello from aarch64 UEFI!`(CI)
+- [x] AArch64:QEMU/AAVMF 開機並輸出 `funuefi: Hello from aarch64 UEFI!`
 - [x] 兩個 `.EFI` 皆為 PE32+、Subsystem 10
 - [x] `make clean && make all` 可重建
 
@@ -255,7 +255,7 @@ typedef struct {
 - [x] `FunPrint` 支援 `%s`/`%a`/`%c`/`%d`/`%u`/`%x`/`%X`/`%p`/`%%`
 - [x] 記憶體 pool/page 配置與釋放包裝 API
 - [x] 鍵盤讀取與逾時等待 API
-- [ ] AArch64 執行驗證(CI)
+- [x] AArch64 執行驗證(QEMU + AAVMF)
 - [ ] 記憶體洩漏量測
 
 ---

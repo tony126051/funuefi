@@ -2,7 +2,7 @@
 
 跨架構(x86_64 / AArch64)的 UEFI 開機載入器。
 
-目前進度:**M3** — UEFI 服務層(console、記憶體、檔案系統、事件);x86_64 已於 QEMU 驗證,AArch64 執行驗證待 CI。
+目前進度:**M3** — UEFI 服務層(console、記憶體、檔案系統、事件);x86_64 與 AArch64 皆已於 QEMU 驗證。
 
 相關文件:[spec.md](./spec.md) · [roadmap.md](./roadmap.md) · [docs/ABI.md](./docs/ABI.md)
 

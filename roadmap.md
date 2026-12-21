@@ -32,7 +32,7 @@
 
 **目標**:x86_64 與 AArch64 都能在 QEMU 載入並輸出 hello。
 
-**狀態**:✅ x86_64 完成(2026-12-21);⏳ AArch64 執行驗證待 CI
+**狀態**:✅ 雙架構完成(2026-12-21)
 
 - [x] 建立專案結構(`src`、`build`、`qemu`、`ci`、`docs`)
 - [x] 取得 EDK2 MdePkg headers(sparse clone,不入版控)
@@ -49,7 +49,7 @@
 **Gate M1**
 
 - [x] x86_64:QEMU/OVMF serial 出現 `funuefi: Hello from x86_64 UEFI!`
-- [ ] AArch64:QEMU/AAVMF serial 出現 `funuefi: Hello from aarch64 UEFI!`(本機缺 QEMU/AAVMF,CI 執行)
+- [x] AArch64:QEMU/AAVMF serial 出現 `funuefi: Hello from aarch64 UEFI!`
 - [x] 兩個映像皆為 PE32+、Subsystem 10(EFI application)
 - [x] `make clean && make all` 後可重建並通過測試
 
@@ -131,7 +131,7 @@
 | # | 風險 | 影響里程碑 | 對策 | 狀態 |
 | --- | --- | --- | --- | --- |
 | R1 | x86_64 ABI 細節(對齊、shadow space) | M1 | 入口組語處理;已通過 QEMU 驗證 | 已驗證 |
-| R2 | 本機無 ARM QEMU/韌體 | M1 | 交由 CI;必要時安裝套件 | 待驗證 |
+| R2 | 本機無 ARM QEMU/韌體 | M1 | 以使用者權限解壓 .deb 至 `~/.local/share/funuefi/arm-tools`;已通過測試 | 已驗證 |
 | R3 | PE 重定位 | M1 | position-independent;檢查 `.reloc` | 已驗證(無需重定位) |
 | R4 | Linux EFI stub 版本差異 | M4 | 錯誤碼顯示、多 kernel 測試 | 待處理 |
 | R5 | `ExitBootServices` race | M4 | 重取 memory map key 重試 | 待處理 |
@@ -139,6 +139,28 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — AArch64 執行驗證通過(本機 QEMU/AAVMF)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M1 Gate(AArch64)+ M3(AArch64) |
+| 限制 | `sudo` 需要密碼,無法 `apt install` |
+| 做法 | `apt-get download qemu-system-arm qemu-efi-aarch64` → `dpkg -x` 到 `~/.local/share/funuefi/arm-tools` → symlink `~/.local/bin/qemu-system-aarch64` |
+| 大小 | 下載 11 MB + 4 MB;解壓後約 59 MB + 330 MB |
+| 版本 | QEMU 8.2.2、AAVMF 2024.02 |
+| 驗證 | `make test-aarch64` ✅(約 7 秒) |
+| 輸出 | `funuefi 0.1.0 (git 11944b2)`、`Hello from aarch64 UEFI!`、ESP 目錄、`loader.conf (130 bytes)`、`M3 services OK` |
+
+**變更**
+
+- `qemu/run-aarch64.sh` 新增 `$HOME/.local/share/funuefi/arm-tools/usr/share/AAVMF/` 的搜尋路徑。
+- 未變更系統套件;只寫入使用者目錄並在 `~/.local/bin` 建立 symlink。
+
+**已知事項**
+
+- 此為使用者空間安裝,非系統套件;換機器需重做(或改由 CI 執行)。
+- 使用的 `AAVMF_CODE.fd` 指向 `AAVMF_CODE.no-secboot.fd`(Secure Boot 關閉)。
 
 ### 2026-12-21 — M3 服務層完成(x86_64 ✅)
 

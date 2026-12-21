@@ -10,7 +10,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [[ -z "${AAVMF_CODE:-}" ]]; then
   for candidate in /usr/share/AAVMF/AAVMF_CODE.fd \
                    /usr/share/AAVMF/AAVMF_CODE.4m.fd \
-                   /usr/share/edk2/aarch64/QEMU_EFI.fd; do
+                   /usr/share/edk2/aarch64/QEMU_EFI.fd \
+                   "$HOME/.local/share/funuefi/arm-tools/usr/share/AAVMF/AAVMF_CODE.fd"; do
     if [[ -f "$candidate" ]]; then
       AAVMF_CODE="$candidate"
       break
@@ -20,7 +21,8 @@ fi
 
 if [[ -z "${AAVMF_VARS_TEMPLATE:-}" ]]; then
   for candidate in /usr/share/AAVMF/AAVMF_VARS.fd \
-                   /usr/share/AAVMF/AAVMF_VARS.4m.fd; do
+                   /usr/share/AAVMF/AAVMF_VARS.4m.fd \
+                   "$HOME/.local/share/funuefi/arm-tools/usr/share/AAVMF/AAVMF_VARS.fd"; do
     if [[ -f "$candidate" ]]; then
       AAVMF_VARS_TEMPLATE="$candidate"
       break
