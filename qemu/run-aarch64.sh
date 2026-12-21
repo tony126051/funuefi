@@ -48,7 +48,7 @@ fi
 
 exec qemu-system-aarch64 \
   -machine virt \
-  -cpu max \
+  -cpu "${QEMU_CPU:-max}" \
   -m 1G \
   -drive "if=pflash,format=raw,readonly=on,file=$AAVMF_CODE" \
   -drive "if=pflash,format=raw,file=$AAVMF_VARS" \

@@ -84,14 +84,38 @@ FunParseUint (
 {
   UINTN    Result;
   BOOLEAN  AnyDigit;
+  UINTN    Base;
+  UINTN    Digit;
+  CHAR8    Char;
 
   Result   = 0;
   AnyDigit = FALSE;
-  while ((*String >= '0') && (*String <= '9')) {
-    Result = Result * 10 + (UINTN)(*String - '0');
+  Base     = 10;
+
+  if ((String[0] == '0') && ((String[1] == 'x') || (String[1] == 'X'))) {
+    Base    = 16;
+    String += 2;
+  }
+
+  for (;;) {
+    Char = *String;
+    if ((Char >= '0') && (Char <= '9')) {
+      Digit = (UINTN)(Char - '0');
+    } else if ((Char >= 'a') && (Char <= 'f')) {
+      Digit = (UINTN)(Char - 'a') + 10;
+    } else if ((Char >= 'A') && (Char <= 'F')) {
+      Digit = (UINTN)(Char - 'A') + 10;
+    } else {
+      break;
+    }
+    if (Digit >= Base) {
+      break;
+    }
+    Result = Result * Base + Digit;
     String++;
     AnyDigit = TRUE;
   }
+
   while (FunIsSpace (*String)) {
     String++;
   }
@@ -182,6 +206,10 @@ FunParseLine (
     FunAsciiToStr16 (Value, (*CurrentEntry)->Options, FUNUEFI_OPTIONS_SIZE);
   } else if (FunAsciiEqual (Key, "bootarg")) {
     FunAsciiToStr16 (Value, (*CurrentEntry)->BootArg, FUNUEFI_BOOTARG_SIZE);
+  } else if (FunAsciiEqual (Key, "load_offset")) {
+    if (FunParseUint (Value, &Number)) {
+      (*CurrentEntry)->LoadOffset = (UINT64)Number;
+    }
   }
 }
 

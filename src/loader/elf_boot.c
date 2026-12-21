@@ -195,7 +195,8 @@ EFI_STATUS
 FunElfLoadSegments (
   IN CONST FUNUEFI_ELF64_HEADER  *Elf,
   IN CONST UINT8                *FileData,
-  IN UINTN                       FileSize
+  IN UINTN                       FileSize,
+  IN UINT64                      LoadOffset
   )
 {
   CONST FUNUEFI_ELF64_PHDR  *Phdr;
@@ -234,6 +235,10 @@ FunElfLoadSegments (
     }
 
     Dest  = (Phdr[Index].Paddr != 0) ? Phdr[Index].Paddr : Phdr[Index].Vaddr;
+    if (Dest < LoadOffset) {
+      return EFI_LOAD_ERROR;
+    }
+    Dest -= LoadOffset;
     Start = Dest & ~(UINT64)(FUNUEFI_PAGE_SIZE - 1);
     End   = (Dest + Phdr[Index].MemSize + FUNUEFI_PAGE_SIZE - 1) &
             ~(UINT64)(FUNUEFI_PAGE_SIZE - 1);
@@ -270,6 +275,7 @@ FunElfLoadSegments (
       continue;
     }
     Dest = (Phdr[Index].Paddr != 0) ? Phdr[Index].Paddr : Phdr[Index].Vaddr;
+    Dest -= LoadOffset;
     FunCopyMemory (
       Image + (UINTN)(Dest - SpanStart),
       FileData + Phdr[Index].Offset,
@@ -383,10 +389,26 @@ FunBootElf (
     return Status;
   }
 
-  EntryPoint = (UINTN)Elf->Entry;
-  FunPrint (L"Loading %s (%u bytes, entry %x)\r\n", Entry->Path, FileSize, EntryPoint);
+  if (Elf->Entry < Entry->LoadOffset) {
+    FunPrint (
+      L"  entry %x is below load offset %x\r\n",
+      (UINTN)Elf->Entry,
+      (UINTN)Entry->LoadOffset
+      );
+    FunFreePool (FileData);
+    return EFI_LOAD_ERROR;
+  }
 
-  Status = FunElfLoadSegments (Elf, FileData, FileSize);
+  EntryPoint = (UINTN)(Elf->Entry - Entry->LoadOffset);
+  FunPrint (
+    L"Loading %s (%u bytes, entry %x, load offset %x)\r\n",
+    Entry->Path,
+    FileSize,
+    EntryPoint,
+    (UINTN)Entry->LoadOffset
+    );
+
+  Status = FunElfLoadSegments (Elf, FileData, FileSize, Entry->LoadOffset);
   FunFreePool (FileData);
   if (EFI_ERROR (Status)) {
     FunPrint (L"  ELF segment loading failed: %x\r\n", (UINTN)Status);
@@ -408,12 +430,13 @@ FunBootElf (
 
   //
   // The entry argument is either our boot info structure or the device
-  // tree (e.g. ArceOS on AArch64 expects x0 = DTB).
+  // tree (e.g. ArceOS on AArch64 expects x0 = DTB). Some firmware (AAVMF
+  // at the time of writing) does not expose the FDT configuration table;
+  // in that case pass 0 and let the OS decide.
   //
   if (FunStrEqual (Entry->BootArg, L"fdt")) {
     if (mBootInfo.Fdt == 0) {
-      FunPrint (L"  bootarg = fdt, but no device tree was found\r\n");
-      return EFI_NOT_FOUND;
+      FunPrint (L"  warning: bootarg = fdt, but no device tree was found\r\n");
     }
     BootArgument = (UINTN)mBootInfo.Fdt;
   } else {

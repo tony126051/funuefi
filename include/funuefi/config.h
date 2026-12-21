@@ -21,6 +21,7 @@ typedef struct {
   CHAR16  Path[FUNUEFI_PATH_SIZE];
   CHAR16  Options[FUNUEFI_OPTIONS_SIZE];
   CHAR16  BootArg[FUNUEFI_BOOTARG_SIZE];
+  UINT64  LoadOffset;
 } FUNUEFI_CONFIG_ENTRY;
 
 typedef struct {
@@ -48,6 +49,9 @@ FunConfigDefaults (
 //   path = \kernel\vmlinuz
 //   options = console=ttyS0
 //   bootarg = bootinfo   # ELF backend argument: bootinfo | fdt
+//   load_offset = 0xffff000000000000  # ELF: subtract from segment and entry
+//                                    # addresses (high-half kernels loaded
+//                                    # at their physical addresses)
 //
 // Unknown keys and malformed lines are ignored. Entries without an id or a
 // path are dropped.
