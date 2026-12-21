@@ -164,6 +164,7 @@
 - `.github/workflows/ci.yml`:ubuntu-24.04,安裝 clang/lld/QEMU/OVMF/AAVMF 後建置與雙架構測試。
 - `docs/ABI.md`、`README.md`、`spec.md`、`roadmap.md`。
 - `docs/PLAN.md` 內容併入 `roadmap.md` 後移除,避免重複維護。
+- OpenCode session 工作目錄由 `/home/tony/repo/projects/funthumbnail` 移至本專案 `/home/tony/repo/projects/funuefi`,使路徑與專案名稱一致。
 
 **決策與調整**
 
