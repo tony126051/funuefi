@@ -12,22 +12,22 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 case "$arch:$mode" in
   x86_64:linux)
     markers=("Hello from x86_64" "M4 menu selected" "test kernel stub running")
-    qemu=qemu-system-x86_64
+    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-x86_64.sh"
     ;;
   x86_64:elf)
     markers=("Hello from x86_64" "M4 menu selected testos" "test OS running after ExitBootServices")
-    qemu=qemu-system-x86_64
+    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-x86_64.sh"
     ;;
   aarch64:linux)
     markers=("Hello from aarch64" "M4 menu selected" "test kernel stub running")
-    qemu=qemu-system-aarch64
+    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:elf)
     markers=("Hello from aarch64" "M4 menu selected testos" "test OS running after ExitBootServices")
-    qemu=qemu-system-aarch64
+    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   *)
