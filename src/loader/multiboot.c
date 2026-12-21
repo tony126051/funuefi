@@ -162,7 +162,18 @@ FunBuildMultibootInfo (
       }
     }
 
-    if (MmapCount < FUNUEFI_MULTIBOOT_MAX_MMAP) {
+    //
+    // Coalesce adjacent entries of the same type: the UEFI memory map is
+    // sorted by address but often fragmented, and consumers may have a small
+    // fixed limit on the number of regions they can track (e.g. axplat-x86-pc
+    // keeps at most 16 available regions).
+    //
+    if ((MmapCount > 0) &&
+        (mMmap[MmapCount - 1].Type == Type) &&
+        (mMmap[MmapCount - 1].BaseAddr + mMmap[MmapCount - 1].Length == Base))
+    {
+      mMmap[MmapCount - 1].Length += Length;
+    } else if (MmapCount < FUNUEFI_MULTIBOOT_MAX_MMAP) {
       mMmap[MmapCount].Size     = sizeof (FUNUEFI_MULTIBOOT_MMAP_ENTRY) - sizeof (UINT32);
       mMmap[MmapCount].BaseAddr = Base;
       mMmap[MmapCount].Length   = Length;

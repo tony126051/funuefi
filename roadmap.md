@@ -104,7 +104,7 @@
 - [x] high-half ELF(`load_offset`:載入/entry 使用物理位址)
 - [x] ArceOS AArch64 helloworld 開機成功(`bootarg = fdt`,AAVMF 無 FDT table 時傳 0)
 - [x] ArceOS x86_64 Multiboot1 handoff(進入 kernel,自有 GDT/IDT/CR3)
-- [ ] ArceOS x86_64 helloworld 輸出可見
+- [x] ArceOS x86_64 helloworld 輸出可見
 
 **Gate M4**
 
@@ -146,6 +146,30 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — ArceOS x86_64 helloworld 由 funuefi 開機成功 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4(ArceOS x86_64) |
+| 驗證 | serial 出現 `Hello, world!`,guest 正常關機(QEMU exit 0) |
+| 根因 | Multiboot mmap 碎片過多,超過 axplat-x86-pc 的 `MAX_REGIONS = 16` |
+
+**根因分析**
+
+- axplat-x86-pc `mem::init` 把 mmap 中所有 available 區域 push 進 `heapless::Vec<_, 16>`;UEFI 512M 記憶體地圖轉出 114 筆 available 區域,第 17 筆 `push().unwrap()` panic。
+- panic 訊息不可見:發生在 log 初始化之前(`error!` 無 logger),且 `system_off`(port 0x604)立即關機,UART FIFO 未送出的位元組全部遺失;serial 只看到最前面的 `TSC frequency: 4000 MHz`。
+- 另一發現:原始 UEFI 地圖超過 `FUNUEFI_MULTIBOOT_MAX_MMAP`(128)筆而被截斷,尾端記憶體會漏掉。
+
+**修正**
+
+- `src/loader/multiboot.c`:輸出 mmap 時合併相鄰同類型區域。合併後 128 筆 → 21 筆,available 114 筆 → 9 筆(≤ 16)。截斷上限如今作用於合併後的筆數。
+
+**診斷方法**
+
+- gdb 硬體斷點:斷在 `system_off` 時呼叫堆疊在 `main` 之前;斷在 `main` 則從未命中。
+- 在 `init_early` 讀取 Multiboot info 並 dump mmap(`rsi` = info 指標),確認 flags=0x245、mmap 128 筆、available 114 筆。
+- 驗證:ArceOS helloworld 重建後在 funuefi 下開機,`Hello, world!` 出現;funuefi `make test` 四項(雙架構 linux/elf smoke test)全數 PASS。
 
 ### 2026-12-21 — ArceOS x86_64:kernel 完整初始化,輸出未見(調查中)
 
