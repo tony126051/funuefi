@@ -97,10 +97,10 @@
 - [x] 設定檔解析(`\loader\loader.conf`:timeout / default)
 - [x] Linux kernel 載入(`LoadImage` + `StartImage`,EFI stub;以測試 stub 驗證)
 - [ ] 真實 Linux kernel 開機驗證(需可讀取的 kernel 映像)
-- [ ] 自製 OS backend:ELF 載入、memory map、`ExitBootServices`、跳轉(參考 `aerotensorg1/arceos`)
-- [ ] `ExitBootServices` 失敗重試流程
+- [x] 自製 OS backend:ELF 載入、memory map、`ExitBootServices`、跳轉(參考 `aerotensorg1/arceos`)
+- [x] `ExitBootServices` 失敗重試流程
 - [ ] 錯誤處理與回選單
-- [ ] 選單項目改由設定檔定義(entry 區塊)
+- [x] 選單項目由設定檔定義(`[entry]` 區塊)
 
 **Gate M4**
 
@@ -141,6 +141,35 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — M4 ELF64 backend + ExitBootServices(雙架構 ✅)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4(自製 OS backend) |
+| 參考 | `aerotensorg1/arceos`(ELF 佈局概念;該 snapshot 為 QEMU `-kernel`,無 UEFI boot path) |
+| 驗證 | `make test` 4 種模式 PASS(x86_64/aarch64 × linux/elf,約 30 秒) |
+| Commit | `4b34b51` |
+
+**變更**
+
+- `include/funuefi/bootinfo.h`:OS handoff 結構(magic/version/memory map/ACPI RSDP/FDT)。
+- `src/loader/elf_boot.c`:ELF64 `ET_EXEC` 驗證與 `PT_LOAD` 載入(`p_paddr` 優先,否則 `p_vaddr`);整段 page span 一次 `AllocateAddress`,避免 segment 共用頁面衝突;`ExitBootServices` 重試(memory map key 更新)。
+- `src/arch/{x86_64,aarch64}/jump.S`:跳轉 trampoline(x86_64 `RDI`、AArch64 `X0` = boot info)。
+- `test/test_os.c` + linker scripts:bare-metal test OS,直接寫 serial(COM1 / PL011),驗證 `ExitBootServices` 後取得控制權與 boot info。
+- `assets/test/loader-elf.conf`;`ci/smoke-test.sh` 增加 `linux|elf` 模式,並在 marker 出現後立即停止 QEMU。
+- `.NOTPARALLEL`:測試共用 `qemu/esp`。
+
+**驗證輸出**
+
+- x86_64:`entry 10000000` → `test OS running after ExitBootServices`、`boot info OK, mmap size=0x1830 rsdp=...`
+- aarch64:`entry 48000000` → 同上,`mmap size=0x630`
+
+**已知事項**
+
+- 僅支援 `ET_EXEC`、無 relocation;entry 必須可在 identity mapping 下執行(high-half kernel 需 OS 自行建立 MMU)。
+- 測試 OS 結束後停在迴圈,由煙霧測試偵測 marker 後終止 QEMU。
+- 平行執行多個測試會共用 ESP(曾因此讓 x86 讀到 ARM 的 testos.elf);已加 `.NOTPARALLEL`,跨 make process 仍需自行避免。
 
 ### 2026-12-21 — M4 Linux EFI stub backend(機制 ✅,真實 kernel 待驗)
 

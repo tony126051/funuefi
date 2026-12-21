@@ -2,7 +2,7 @@
 
 - **版本**: v0.1 (Draft)
 - **日期**: 2026-12-21
-- **狀態**: M4 選單與 Linux EFI stub backend 完成(雙架構 QEMU 驗證,以測試 stub);自製 OS ELF backend 待實作
+- **狀態**: M4 選單、Linux EFI stub、ELF64 + ExitBootServices backend 完成(雙架構 QEMU 驗證);真實 Linux kernel 待驗
 - **相關文件**: [roadmap.md](./roadmap.md)、[docs/ABI.md](./docs/ABI.md)
 
 ---
@@ -161,9 +161,9 @@ src/
   loader/
     config.c            # loader.conf 解析
     menu.c              # 文字選單、倒數、鍵盤操作
-    backend.h           # (M4) loader_backend { probe, load }
-    linux_efi.c         # (M4) Linux EFI stub
-    elf_boot.c          # (M4) 自製 OS:ExitBootServices + 跳轉
+    loader.c            # backend dispatch(linux / elf)
+    linux_efi.c         # Linux EFI stub:LoadImage / StartImage
+    elf_boot.c          # 自製 OS:ELF64 載入、ExitBootServices、跳轉
 include/funuefi/        # 共用 header
 build/                  # 編譯產物(不進版控)
 qemu/                   # 啟動腳本與 ESP
@@ -234,6 +234,25 @@ default = services
 ```
 
 (M4 後續會擴充 entry 定義,供 Linux / 自製 OS backend 使用。)
+
+ELF backend 傳給 OS 的 handoff 結構(`include/funuefi/bootinfo.h`):
+
+```c
+typedef struct {
+  uint32_t Magic;                      // FUNUEFI_BOOT_INFO_MAGIC ("FUNF")
+  uint32_t Version;
+  uint64_t MemoryMap;                  // EFI_MEMORY_DESCRIPTOR 陣列
+  uint64_t MemoryMapSize;
+  uint64_t MemoryMapDescriptorSize;
+  uint32_t MemoryMapDescriptorVersion;
+  uint32_t Reserved;
+  uint64_t AcpiRsdp;
+  uint64_t Fdt;
+} FUNUEFI_BOOT_INFO;
+```
+
+- Entry ABI:x86_64 `RDI`、AArch64 `X0` 指向 `FUNUEFI_BOOT_INFO`。
+- 此結構位於 loader 映像(`EfiLoaderData`),OS 必須先複製再重用該記憶體。
 ## 10. 錯誤處理與邊界情境
 
 | 情境 | 偵測 | 處理 |
@@ -278,16 +297,19 @@ default = services
 - [x] AArch64 執行驗證(QEMU + AAVMF)
 - [ ] 記憶體洩漏量測
 
-### M4(選單,第一階段)
+### M4
 
 - [x] 顯示選單、倒數、預設項目(`loader.conf` 的 `timeout` / `default`)
 - [x] 上下鍵移動、Enter 選擇
 - [x] 倒數結束自動選取預設項目
-- [x] 選擇後 dispatch(services demo / reboot / shutdown)
+- [x] 選擇後 dispatch(entries / services demo / reboot / shutdown)
 - [x] Linux kernel 載入機制(EFI stub;以 test kernel stub 雙架構驗證)
 - [ ] 真實 Linux kernel 開機驗證(本機 `/boot/vmlinuz-*` 無讀取權限)
-- [ ] 自製 OS ELF 載入 + `ExitBootServices`
+- [x] 自製 OS ELF64 載入 + `ExitBootServices`(test OS 雙架構驗證)
+- [x] Boot info 傳遞(memory map / ACPI RSDP / FDT)
 - [ ] 載入失敗回選單
+- [ ] high-half kernel(需要 MMU 的 OS 映像)
+- [ ] 直接支援 arceos 的 boot protocol
 
 ---
 
@@ -313,6 +335,8 @@ default = services
 | Secure Boot 阻擋 | 無法開機 | 測試環境關閉;M5 處理簽章 |
 | 本機缺少 ARM QEMU/韌體 | 無法即時驗證 | CI 覆蓋;必要時安裝 `qemu-system-arm`、`qemu-efi-aarch64` |
 | Linux kernel 版本/設定差異 | EFI stub 載入失敗 | 以 distro 標準 kernel 測試;錯誤碼顯示 |
+| ELF 映像為 high-half / 需要 MMU | 跳轉失敗 | v1 要求 entry 可在 identity mapping 下執行;後續加入 page table 支援 |
+| arceos snapshot 無 UEFI boot path | 無法直接開機 | 目前以其 ELF 佈局為參考;需要 platform shim 或 boot protocol 對接 |
 
 **未決問題**
 
