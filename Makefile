@@ -42,14 +42,15 @@ A64_LDFLAGS    := /machine:arm64
 LIB_SRCS := src/lib/mem.c src/lib/uefi.c src/lib/console.c src/lib/file.c \
             src/lib/event.c src/lib/string.c src/lib/guids.c
 LOADER_SRCS := src/loader/config.c src/loader/menu.c src/loader/loader.c \
-               src/loader/linux_efi.c src/loader/elf_boot.c
+               src/loader/linux_efi.c src/loader/elf_boot.c src/loader/multiboot.c
 
 COMMON_SRCS := $(LIB_SRCS) $(LOADER_SRCS)
 
 X64_OBJS := $(OBJ)/x86_64/main.o \
             $(patsubst src/%.c,$(OBJ)/x86_64/%.o,$(COMMON_SRCS)) \
             $(OBJ)/x86_64/arch/x86_64/entry.o \
-            $(OBJ)/x86_64/arch/x86_64/jump.o
+            $(OBJ)/x86_64/arch/x86_64/jump.o \
+            $(OBJ)/x86_64/arch/x86_64/multiboot.o
 A64_OBJS := $(OBJ)/aarch64/main.o \
             $(patsubst src/%.c,$(OBJ)/aarch64/%.o,$(COMMON_SRCS)) \
             $(OBJ)/aarch64/arch/aarch64/entry.o \

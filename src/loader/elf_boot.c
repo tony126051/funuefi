@@ -16,6 +16,7 @@
 #include <funuefi/file.h>
 #include <funuefi/loader.h>
 #include <funuefi/mem.h>
+#include <funuefi/multiboot.h>
 #include <funuefi/string.h>
 #include <funuefi/uefi.h>
 
@@ -196,7 +197,8 @@ FunElfLoadSegments (
   IN CONST FUNUEFI_ELF64_HEADER  *Elf,
   IN CONST UINT8                *FileData,
   IN UINTN                       FileSize,
-  IN UINT64                      LoadOffset
+  IN UINT64                      LoadOffset,
+  IN UINT64                      AddressLimit
   )
 {
   CONST FUNUEFI_ELF64_PHDR  *Phdr;
@@ -242,6 +244,9 @@ FunElfLoadSegments (
     Start = Dest & ~(UINT64)(FUNUEFI_PAGE_SIZE - 1);
     End   = (Dest + Phdr[Index].MemSize + FUNUEFI_PAGE_SIZE - 1) &
             ~(UINT64)(FUNUEFI_PAGE_SIZE - 1);
+    if ((AddressLimit != 0) && (End > AddressLimit)) {
+      return EFI_LOAD_ERROR;
+    }
     if (Start < SpanStart) {
       SpanStart = Start;
     }
@@ -363,6 +368,10 @@ FunBootElf (
   FUNUEFI_ELF64_HEADER   *Elf;
   UINTN                   EntryPoint;
   UINTN                   BootArgument;
+  UINT64                  AddressLimit;
+#if defined (MDE_CPU_X64)
+  BOOLEAN                 Multiboot;
+#endif
 
   File     = NULL;
   FileData = NULL;
@@ -399,6 +408,20 @@ FunBootElf (
     return EFI_LOAD_ERROR;
   }
 
+  AddressLimit = 0;
+#if defined (MDE_CPU_X64)
+  Multiboot = FunStrEqual (Entry->BootArg, L"multiboot");
+  if (Multiboot) {
+    AddressLimit = 0x100000000ULL;
+  }
+#else
+  if (FunStrEqual (Entry->BootArg, L"multiboot")) {
+    FunPrint (L"  multiboot is only supported on x86_64\r\n");
+    FunFreePool (FileData);
+    return EFI_UNSUPPORTED;
+  }
+#endif
+
   EntryPoint = (UINTN)(Elf->Entry - Entry->LoadOffset);
   FunPrint (
     L"Loading %s (%u bytes, entry %x, load offset %x)\r\n",
@@ -408,7 +431,7 @@ FunBootElf (
     (UINTN)Entry->LoadOffset
     );
 
-  Status = FunElfLoadSegments (Elf, FileData, FileSize, Entry->LoadOffset);
+  Status = FunElfLoadSegments (Elf, FileData, FileSize, Entry->LoadOffset, AddressLimit);
   FunFreePool (FileData);
   if (EFI_ERROR (Status)) {
     FunPrint (L"  ELF segment loading failed: %x\r\n", (UINTN)Status);
@@ -427,6 +450,14 @@ FunBootElf (
     mBootInfo.AcpiRsdp = FunFindConfigurationTable (&mAcpi10TableGuid);
   }
   mBootInfo.Fdt = FunFindConfigurationTable (&mFdtTableGuid);
+
+#if defined (MDE_CPU_X64)
+  if (Multiboot &&
+      ((EntryPoint > 0xFFFFFFFFU) || !FunMultibootAddressesValid ())) {
+    FunPrint (L"  multiboot requires all addresses below 4 GiB\r\n");
+    return EFI_UNSUPPORTED;
+  }
+#endif
 
   //
   // The entry argument is either our boot info structure or the device
@@ -453,6 +484,16 @@ FunBootElf (
   //
   // No UEFI services are available from here on.
   //
+#if defined (MDE_CPU_X64)
+  if (Multiboot) {
+    FunBuildMultibootInfo (&mBootInfo);
+    FunJumpToMultiboot (
+      (UINT32)FunMultibootInfoAddress (),
+      (UINT32)EntryPoint
+      );
+  }
+#endif
+
   FunJumpToEntry (BootArgument, EntryPoint);
 
   return EFI_LOAD_ERROR;
