@@ -2,7 +2,7 @@
 
 - **版本**: v0.1 (Draft)
 - **日期**: 2026-12-21
-- **狀態**: M4 選單完成(雙架構 QEMU 驗證);Linux / 自製 OS 載入待實作
+- **狀態**: M4 選單與 Linux EFI stub backend 完成(雙架構 QEMU 驗證,以測試 stub);自製 OS ELF backend 待實作
 - **相關文件**: [roadmap.md](./roadmap.md)、[docs/ABI.md](./docs/ABI.md)
 
 ---
@@ -284,7 +284,8 @@ default = services
 - [x] 上下鍵移動、Enter 選擇
 - [x] 倒數結束自動選取預設項目
 - [x] 選擇後 dispatch(services demo / reboot / shutdown)
-- [ ] Linux kernel 載入(EFI stub)
+- [x] Linux kernel 載入機制(EFI stub;以 test kernel stub 雙架構驗證)
+- [ ] 真實 Linux kernel 開機驗證(本機 `/boot/vmlinuz-*` 無讀取權限)
 - [ ] 自製 OS ELF 載入 + `ExitBootServices`
 - [ ] 載入失敗回選單
 
@@ -316,5 +317,5 @@ default = services
 **未決問題**
 
 1. 實機目標(哪塊 x86 主機板 / ARM 開發板)待定。
-2. 自製 OS 的 kernel 映像格式(ELF64 可執行檔?平坦 binary?)待定。
+2. 自製 OS 的 kernel 映像格式(ELF64 可執行檔?平坦 binary?)待定;參考實作:`aerotensorg1` 的 arceos。
 3. 是否需要在 M4 就支援 Secure Boot。

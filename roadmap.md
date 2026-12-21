@@ -95,8 +95,9 @@
 
 - [x] 選單(`ConIn` 鍵盤操作)
 - [x] 設定檔解析(`\loader\loader.conf`:timeout / default)
-- [ ] Linux kernel 載入(`LoadImage` + `StartImage`,EFI stub)
-- [ ] 自製 OS backend:ELF 載入、memory map、`ExitBootServices`、跳轉
+- [x] Linux kernel 載入(`LoadImage` + `StartImage`,EFI stub;以測試 stub 驗證)
+- [ ] 真實 Linux kernel 開機驗證(需可讀取的 kernel 映像)
+- [ ] 自製 OS backend:ELF 載入、memory map、`ExitBootServices`、跳轉(參考 `aerotensorg1/arceos`)
 - [ ] `ExitBootServices` 失敗重試流程
 - [ ] 錯誤處理與回選單
 - [ ] 選單項目改由設定檔定義(entry 區塊)
@@ -140,6 +141,30 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — M4 Linux EFI stub backend(機制 ✅,真實 kernel 待驗)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4(Linux backend) |
+| 驗證 | `make test` 雙架構 PASS:選單 → `Loading \kernel\vmlinuz` → `test kernel stub running` → `kernel returned: 0` |
+| Commit | `2d539fa` |
+
+**變更**
+
+- `include/funuefi/loader.h`、`src/loader/loader.c`(backend dispatch)、`src/loader/linux_efi.c`。
+- `config`:支援 `[entry]` 區塊(`id`/`title`/`loader`/`path`/`options`),自動補預設 title/loader 並丟棄不完整 entry。
+- `src/lib/{string,guids}.c`:CHAR16 字串工具與 protocol GUID 定義(原本 GUID 在 `file.c`)。
+- `src/main.c`:選單由 config entries + 內建動作(services/reboot/shutdown)組成;boot dispatch。
+- `test/kernel_stub.c` + Makefile:建置 `kernel_stub_{x86_64,aarch64}.efi`,測試時放到 `\kernel\vmlinuz`。
+- `assets/loader/loader.conf`:加入 linux entry 範例。
+- 煙霧測試新增 `test kernel stub running` marker。
+- 修正:AArch64 連結 `__chkstk` 未定義(大堆疊框)→ 大型結構改 static。
+
+**已知事項**
+
+- 本機 `/boot/vmlinuz-*` 無讀取權限,無法用真實 Linux kernel 驗證;x86 LoadOptions 的 4-byte 長度前綴依 Linux EFI stub 慣例實作。
+- ELF backend 尚未實作;將參考 `aerotensorg1/arceos`。
 
 ### 2026-12-21 — M4 選單完成(雙架構 ✅)
 
