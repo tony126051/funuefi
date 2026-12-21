@@ -2,7 +2,7 @@
 
 跨架構(x86_64 / AArch64)的 UEFI 開機載入器。
 
-目前進度:**M4** — 選單、Linux EFI stub、ELF64 + `ExitBootServices` backend;雙架構 QEMU 驗證。
+目前進度:**M4** — 選單、Linux EFI stub(真實 kernel 已驗證)、ELF64 + `ExitBootServices` backend;雙架構 QEMU 驗證。
 
 相關文件:[spec.md](./spec.md) · [roadmap.md](./roadmap.md) · [docs/ABI.md](./docs/ABI.md)
 

@@ -96,10 +96,10 @@
 - [x] 選單(`ConIn` 鍵盤操作)
 - [x] 設定檔解析(`\loader\loader.conf`:timeout / default)
 - [x] Linux kernel 載入(`LoadImage` + `StartImage`,EFI stub;以測試 stub 驗證)
-- [ ] 真實 Linux kernel 開機驗證(需可讀取的 kernel 映像)
+- [x] 真實 Linux kernel 開機驗證(Alpine netboot kernel,雙架構)
 - [x] 自製 OS backend:ELF 載入、memory map、`ExitBootServices`、跳轉(參考 `aerotensorg1/arceos`)
 - [x] `ExitBootServices` 失敗重試流程
-- [ ] 錯誤處理與回選單
+- [x] 錯誤處理與回選單
 - [x] 選單項目由設定檔定義(`[entry]` 區塊)
 
 **Gate M4**
@@ -141,6 +141,34 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-21 — M4 真實 Linux kernel 驗證 + 失敗回選單(雙架構 ✅)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4 |
+| 驗證 | Alpine netboot `vmlinuz-virt`(x86_64 13MB、aarch64 11MB,下載到 `/tmp`,不入版控)於兩個架構開機成功;`make test` 4 模式 PASS |
+| Commit | `1c0c48d` |
+
+**過程**
+
+- 本機 `/boot/vmlinuz-*` 大多無讀取權限;找到可讀的 6.14 後仍無 serial 輸出。
+- 以 QEMU monitor(`info registers`)觀察:RIP 在高位址 `ffffffff...`、`CR3` 已載入、CPL=0 → kernel 其實已進入 high-half 執行。
+- 查 Linux `efi_convert_cmdline`:LoadOptions 是 UCS-2 字串,沒有 4-byte 長度前綴;移除前綴後 `console=` / `earlycon=` 生效。
+
+**驗證輸出**
+
+- x86_64:`Linux version 7.3.9-0-virt ...`、`earlycon: uart8250 I/O:0x3f8`、`Kernel panic - not syncing: VFS: Unable to mount root fs`(無 initrd/rootfs,預期)。
+- aarch64:`earlycon: pl11 MMIO:0x09000000`、同樣的 VFS panic。
+
+**失敗回選單**
+
+- `path = \kernel\missing.efi` → `boot returned: 800000000000000e` → `boot failed, returning to menu`;第二次選單不倒數。
+
+**已知事項**
+
+- Kernel 映像不進版控;需要時重新下載並放到 ESP。
+- 完整 Linux 使用者空間開機(initrd/rootfs)不在 M4 範圍。
 
 ### 2026-12-21 — M4 ELF64 backend + ExitBootServices(雙架構 ✅)
 

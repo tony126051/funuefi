@@ -304,10 +304,10 @@ typedef struct {
 - [x] 倒數結束自動選取預設項目
 - [x] 選擇後 dispatch(entries / services demo / reboot / shutdown)
 - [x] Linux kernel 載入機制(EFI stub;以 test kernel stub 雙架構驗證)
-- [ ] 真實 Linux kernel 開機驗證(本機 `/boot/vmlinuz-*` 無讀取權限)
+- [x] 真實 Linux kernel 開機驗證(Alpine `vmlinuz-virt`,雙架構;無 rootfs 時 panic 為預期)
+- [x] 載入失敗回選單(第二次選單不倒數)
 - [x] 自製 OS ELF64 載入 + `ExitBootServices`(test OS 雙架構驗證)
 - [x] Boot info 傳遞(memory map / ACPI RSDP / FDT)
-- [ ] 載入失敗回選單
 - [ ] high-half kernel(需要 MMU 的 OS 映像)
 - [ ] 直接支援 arceos 的 boot protocol
 
