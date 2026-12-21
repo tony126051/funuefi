@@ -4,6 +4,8 @@
 
 目前進度:**M1** — 在 QEMU + OVMF/AAVMF 上載入並輸出 hello 訊息。
 
+相關文件:[spec.md](./spec.md) · [roadmap.md](./roadmap.md) · [docs/ABI.md](./docs/ABI.md)
+
 ## 需求
 
 - clang / lld(`lld-link`)
@@ -52,14 +54,10 @@ src/
   lib/mem.c             freestanding memcpy/memset/memmove/memcmp
 qemu/                   QEMU 啟動腳本與 ESP 目錄
 ci/                     自動化煙霧測試
-docs/                   規劃與技術筆記
+docs/                   技術筆記(ABI)
 .github/workflows/      CI
 ```
 
 ## Roadmap
 
-- **M1**:雙架構 hello world + QEMU 測試(done/進行中)
-- **M2**:建置與 CI 完善
-- **M3**:UEFI 服務層(記憶體、檔案系統、GOP、事件)
-- **M4**:Loader(選單、Linux EFI stub、自製 OS ELF 載入 + ExitBootServices)
-- **M5**(選配):Secure Boot 簽章、圖形選單、網路開機
+里程碑、驗收條件與每個動作的進度記錄見 [roadmap.md](./roadmap.md);完整規格見 [spec.md](./spec.md)。

@@ -1,0 +1,181 @@
+# funuefi — Roadmap 與實作清單
+
+- **版本**: v0.1
+- **日期**: 2026-12-21
+- **對應規格**: [spec.md](./spec.md)
+
+---
+
+## 使用方式
+
+- 以里程碑(M1–M5)依序推進,每個里程碑都有 **驗收條件 (Gate)**,未通過不進入下一階段。
+- 任務以 `- [ ]` 勾選;完成後改為 `- [x]`。
+- **任何動作完成後都要在「進度記錄」留下一筆紀錄**(依使用者要求):日期、變更、驗證結果、決策、已知事項。
+- 標記說明:`[M]` 必要、`[S]` 次要、`[C]` 加分。
+
+---
+
+## 里程碑總覽
+
+| 里程碑 | 主題 | 產出 |
+| --- | --- | --- |
+| M1 | 雙架構 hello world + QEMU 測試 | 可開機的 `BOOTX64.EFI` / `BOOTAA64.EFI` |
+| M2 | 建置與 CI 完善 | 雙架構 CI 綠燈 |
+| M3 | UEFI 服務層 | 記憶體、檔案系統、GOP、事件 |
+| M4 | Loader | 選單、Linux EFI stub、自製 OS ELF boot |
+| M5 | 選配 | Secure Boot、圖形選單、網路開機 |
+| Backlog | 未來功能 | 實機支援、更多檔案系統等 |
+
+---
+
+## M1 — 雙架構 hello world + QEMU 測試
+
+**目標**:x86_64 與 AArch64 都能在 QEMU 載入並輸出 hello。
+
+**狀態**:✅ x86_64 完成(2026-12-21);⏳ AArch64 執行驗證待 CI
+
+- [x] 建立專案結構(`src`、`build`、`qemu`、`ci`、`docs`)
+- [x] 取得 EDK2 MdePkg headers(sparse clone,不入版控)
+- [x] x86_64 入口組語(MS x64 ABI、shadow space、16-byte 對齊)
+- [x] AArch64 入口組語(AAPCS64、保留 x29/x30)
+- [x] `efi_main` hello world(`ConOut->OutputString`)
+- [x] freestanding `memcpy`/`memset`/`memmove`/`memcmp`
+- [x] Makefile(clang cross target + `lld-link`,PE32+/Subsystem 10)
+- [x] QEMU 啟動腳本(OVMF / AAVMF、vvfat ESP)
+- [x] CI workflow(ubuntu-24.04,雙架構 QEMU 測試)
+- [x] 專案 git repo 與初始 commit
+- [x] `docs/ABI.md` 技術筆記
+
+**Gate M1**
+
+- [x] x86_64:QEMU/OVMF serial 出現 `funuefi: Hello from x86_64 UEFI!`
+- [ ] AArch64:QEMU/AAVMF serial 出現 `funuefi: Hello from aarch64 UEFI!`(本機缺 QEMU/AAVMF,CI 執行)
+- [x] 兩個映像皆為 PE32+、Subsystem 10(EFI application)
+- [x] `make clean && make all` 後可重建並通過測試
+
+---
+
+## M2 — 建置與 CI 完善
+
+**目標**:讓 CI 成為可信賴的品質關卡。
+
+- [ ] CI 在 GitHub 實際跑過並綠燈(雙架構)
+- [ ] 加入 `shellcheck`(QEMU/CI 腳本)
+- [ ] 建置產物上傳(artifact)
+- [ ] README 補上 CI 狀態徽章
+- [ ] 版本號機制(`--version` 輸出或 build info)
+
+**Gate M2**
+
+- [ ] push 後 GitHub Actions 雙架構測試通過
+- [ ] 任一架構失敗時 CI 會阻擋
+
+---
+
+## M3 — UEFI 服務層
+
+**目標**:建立 loader 需要的系統服務抽象。
+
+- [ ] `lib/console.c`:ConOut 包裝(Print、Clear、游標)
+- [ ] `lib/mem.c`:`AllocatePool`/`FreePool`/`AllocatePages` 包裝
+- [ ] `lib/file.c`:SimpleFileSystem 開檔、讀檔、列目錄
+- [ ] `lib/event.c`:Timer/Event 包裝
+- [ ] `lib/gfx.c`(選配):GOP 文字渲染
+
+**Gate M3**
+
+- [ ] 可在 ESP 上列出目錄、讀取任意檔案並輸出內容
+- [ ] 記憶體配置/釋放無洩漏(可用 QEMU 觀察)
+
+---
+
+## M4 — Loader
+
+**目標**:真正的開機載入流程。
+
+- [ ] 選單(`ConIn` 鍵盤操作)
+- [ ] 設定檔解析(`\loader\loader.conf`)
+- [ ] Linux kernel 載入(`LoadImage` + `StartImage`,EFI stub)
+- [ ] 自製 OS backend:ELF 載入、memory map、`ExitBootServices`、跳轉
+- [ ] `ExitBootServices` 失敗重試流程
+- [ ] 錯誤處理與回選單
+
+**Gate M4**
+
+- [ ] QEMU 上可從選單載入 Linux kernel 並開機
+- [ ] QEMU 上可載入自製 test OS 並取得控制權(可印字)
+- [ ] 失敗路徑(檔案不存在、錯誤格式)不崩潰
+
+---
+
+## M5(選配) — 進階功能
+
+- [ ] Secure Boot 簽章(`sbsign` 等工具鏈)
+- [ ] 圖形化選單(GOP + 字型)
+- [ ] 網路開機(PXE / HTTP Boot)
+
+---
+
+## Backlog
+
+- [ ] 實機支援(x86_64 主機板、ARM 開發板)
+- [ ] 更多檔案系統(ext4 讀取等)
+- [ ] 設定檔 schema 與驗證
+- [ ] 多語言選單
+- [ ] 開機倒數與上次成功開機記憶(NVRAM)
+
+---
+
+## 風險追蹤
+
+| # | 風險 | 影響里程碑 | 對策 | 狀態 |
+| --- | --- | --- | --- | --- |
+| R1 | x86_64 ABI 細節(對齊、shadow space) | M1 | 入口組語處理;已通過 QEMU 驗證 | 已驗證 |
+| R2 | 本機無 ARM QEMU/韌體 | M1 | 交由 CI;必要時安裝套件 | 待驗證 |
+| R3 | PE 重定位 | M1 | position-independent;檢查 `.reloc` | 已驗證(無需重定位) |
+| R4 | Linux EFI stub 版本差異 | M4 | 錯誤碼顯示、多 kernel 測試 | 待處理 |
+| R5 | `ExitBootServices` race | M4 | 重取 memory map key 重試 | 待處理 |
+
+---
+
+## 進度記錄
+
+### 2026-12-21 — 專案啟動與 M1 完成(x86_64 ✅ / AArch64 建置 ✅)
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M1 |
+| 專案位置 | `/home/tony/repo/projects/funuefi` |
+| 驗證 | `make all` ✅(雙架構);`make test-x86_64` ✅(OVMF,約 6 秒);AArch64 執行測試 SKIP(本機無 `qemu-system-aarch64`/AAVMF) |
+| 映像檢查 | `PE32+`,Subsystem 10,`0x8664`/`0xAA64`,`llvm-objdump -p` 驗證 |
+| Commit | `ce0e86b` M1 初始實作 |
+
+**變更**
+
+- 建立專案目錄與 git repo(`main`)。
+- EDK2 `MdePkg/Include` 以 `git clone --filter=blob:none --sparse` 取得(`third_party/`,不入版控)。
+- `src/arch/x86_64/entry.S`:`subq $40` 保留 32-byte shadow space + 對齊,呼叫 `efi_main`。
+- `src/arch/aarch64/entry.S`:`stp x29, x30` 保存 LR,`bl efi_main`。
+- `src/main.c`:`efi_main` 以 `ConOut->OutputString` 輸出架構字串,`Stall` 後 `ResetSystem(EfiResetShutdown)`。
+- `src/lib/mem.c`:freestanding `memcpy`/`memset`/`memmove`/`memcmp`(compiler 可能自動產生呼叫)。
+- `Makefile`:`headers`/`all`/`esp`/`test`/`clean` targets;clang cross + `lld-link`。
+- `qemu/run-x86_64.sh`、`qemu/run-aarch64.sh`:pflash 韌體 + vvfat ESP。
+- `ci/smoke-test.sh`:serial marker 比對,timeout 保護。
+- `.github/workflows/ci.yml`:ubuntu-24.04,安裝 clang/lld/QEMU/OVMF/AAVMF 後建置與雙架構測試。
+- `docs/ABI.md`、`README.md`、`spec.md`、`roadmap.md`。
+- `docs/PLAN.md` 內容併入 `roadmap.md` 後移除,避免重複維護。
+
+**決策與調整**
+
+- 使用 clang 的 `*-windows-gnu` target:`EFIAPI` 在 EDK2 header 中為空,Windows target 預設就是 MS ABI(x86_64)與 AAPCS64(aarch64),不需 `ms_abi` attribute。
+- 不走 EDK2 BaseTools,自製 Makefile;需要時再升級為 EDK2 package。
+- M1 app 印完訊息後直接關機,讓 QEMU 結束,測試時間由 90 秒降至約 6 秒。
+- ESP 以 QEMU vvfat(`fat:rw:qemu/esp`)掛載,省去製作分割映像。
+- 映像無 base relocation(`.reloc` 大小 0):程式碼全為 PC-relative,可在任意位址載入。
+- 本機缺少 ARM QEMU/AAVMF 且 sudo 需要密碼 → ARM 執行驗證交由 CI。
+
+**已知事項**
+
+- AArch64 尚未在本機實際開機;僅完成建置與靜態檢查(entry 組語、PE header)。
+- `third_party/edk2` 不進版控,新環境需先 `make headers`(需網路)。
+- CI 尚未在 GitHub 實際執行。
