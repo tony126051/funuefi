@@ -102,6 +102,8 @@ jobs:
           key: npu-qemu-${{ runner.os }}-v9.2.0
 
       - name: Build the NPU QEMU
+        env:
+          AEROTENSOR_QEMU_DEVICE: ${{ runner.temp }}/aerotensorg1/qemu/hw/misc/aerotensor_soc.c
         run: make npu-qemu
 
       - name: Install Rust toolchain
