@@ -152,7 +152,7 @@
 | 項目 | 內容 |
 | --- | --- |
 | 里程碑 | M4 延伸(AI demo) |
-| 驗證 | `make ai-demo` PASS:aigemm 在 AArch64 QEMU 開機,GEMM 輸出驗證通過(`C[0..256] = 32.0`) |
+| 驗證 | `make ai-demo` PASS:aigemm 在 AArch64 QEMU 開機,GEMM 輸出驗證通過(`C[0..256] = 32.0`);GitHub Actions `ai-demo` job 綠燈(run `50965577011`) |
 | 證據 | `docs/logs/aigemm-aarch64.txt`、`docs/images/aigemm-aarch64.png` |
 
 **變更(funuefi)**
