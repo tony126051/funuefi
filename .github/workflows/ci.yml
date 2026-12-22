@@ -76,3 +76,54 @@ jobs:
         env:
           AEROTENSOR_ARCEOS: ${{ runner.temp }}/aerotensorg1/arceos
         run: make ai-demo
+
+  ai-demo-hw:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout AeroTensor-G1 (ArceOS)
+        run: git clone --depth 1 https://github.com/tony126051/aerotensorg1.git "$RUNNER_TEMP/aerotensorg1"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld make git \
+            qemu-system-arm qemu-efi-aarch64 ipxe-qemu
+
+      # The QEMU build takes ~15 minutes from scratch; the key pins the QEMU
+      # version used by scripts/build-npu-qemu.sh. A hit still recompiles the
+      # device because the script refreshes aerotensor_soc.c.
+      - name: Cache the NPU QEMU build
+        uses: actions/cache@v4
+        with:
+          path: build/qemu-npu
+          key: npu-qemu-${{ runner.os }}-v9.2.0
+
+      - name: Build the NPU QEMU
+        run: make npu-qemu
+
+      - name: Install Rust toolchain
+        run: |
+          cd "$RUNNER_TEMP/aerotensorg1/arceos"
+          rustup show
+          cargo +stable install cargo-axplat --locked
+
+      - name: Fetch EDK2 headers
+        run: make headers
+
+      - name: Build funuefi (AArch64)
+        run: make aarch64
+
+      - name: Run AI demo on the NPU device model
+        env:
+          AEROTENSOR_ARCEOS: ${{ runner.temp }}/aerotensorg1/arceos
+          QEMU_NPU: ${{ github.workspace }}/build/qemu-npu/qemu-src/build/qemu-system-aarch64
+        run: make ai-demo-hw
+
+      - name: Run HBU interrupt demo
+        env:
+          AEROTENSOR_ARCEOS: ${{ runner.temp }}/aerotensorg1/arceos
+          QEMU_NPU: ${{ github.workspace }}/build/qemu-npu/qemu-src/build/qemu-system-aarch64
+        run: make ai-irq-demo
