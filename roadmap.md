@@ -147,6 +147,25 @@
 
 ## 進度記錄
 
+### 2026-12-22 — A2:自訂 QEMU NPU 裝置,doorbell 到達裝置 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4 延伸(AI demo / A2) |
+| 驗證 | 自訂 `qemu-system-aarch64` 9.2.0 含 `aerotensor-soc`;`make ai-demo-hw` PASS;guest doorbell 寫入到達裝置 |
+| 證據 | `aerotensor-soc: write offset=0x100004 value=0x1`(`-d guest_errors`) |
+| 文件 | `docs/a2-npu-qemu.md`(逐項指令) |
+
+**變更**
+
+- QEMU v9.2.0(本機建置,不入版控):`hw/misc/meson.build` 加入裝置;`hw/arm/virt.c` 加入 dynamic sysbus 允許清單;`hw/core/sysbus-fdt.c` 加入 `no_fdt_node` binding。
+- aerotensorg1 `qemu/hw/misc/aerotensor_soc.c`:`addr` property + `sysbus_mmio_map`、`user_creatable`、未建模暫存器的 guest-error log。
+- funuefi:`ai-demo-image` / `ai-demo-hw` target(`QEMU_NPU=`)、`ci/smoke-test.sh` 支援 `QEMU_ARGS`。
+
+**已知事項**
+
+- 裝置只建模 HBU 暫存器;GEMM 仍為 axcompute 軟體模擬,硬體矩陣引擎尚未建模。
+
 ### 2026-12-22 — Phase A:funuefi → AeroTensor-G1 ArceOS 完整鏈路 ✅
 
 | 項目 | 內容 |

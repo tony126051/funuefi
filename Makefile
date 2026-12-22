@@ -63,7 +63,7 @@ A64_OBJS := $(OBJ)/aarch64/main.o \
 
 .PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 \
         test-linux-x86_64 test-linux-aarch64 test-elf-x86_64 test-elf-aarch64 \
-        ai-demo run run-x86_64 run-aarch64 lint clean FORCE
+        ai-demo ai-demo-image ai-demo-hw run run-x86_64 run-aarch64 lint clean FORCE
 
 # Tests share qemu/esp, so they must not run concurrently.
 .NOTPARALLEL:
@@ -203,7 +203,7 @@ test: test-x86_64 test-aarch64
 
 # End-to-end AI demo: funuefi -> AeroTensor-G1 ArceOS -> NPU GEMM (AArch64).
 # Requires the AeroTensor-G1 ArceOS checkout (AEROTENSOR_ARCEOS).
-ai-demo: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
+ai-demo-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
 	@test -d "$(AEROTENSOR_ARCEOS)" || { \
 	  echo "ai-demo: AeroTensor ArceOS checkout not found: $(AEROTENSOR_ARCEOS)"; \
 	  echo "         set AEROTENSOR_ARCEOS=/path/to/aerotensorg1/arceos"; \
@@ -213,7 +213,21 @@ ai-demo: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
 	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
 	cp $(AI_GEMM_ELF) $(ESP_DIR)/kernel/aigemm.elf
 	cp assets/test/loader-aigemm.conf $(ESP_DIR)/loader/loader.conf
+
+ai-demo: ai-demo-image
 	./ci/smoke-test.sh aarch64 aigemm
+
+# Same demo, but with the AeroTensor NPU/HBU device attached. QEMU_NPU must
+# point to a qemu-system-aarch64 built with hw/misc/aerotensor_soc.c.
+QEMU_NPU ?=
+ai-demo-hw: ai-demo-image
+	@test -x "$(QEMU_NPU)" || { \
+	  echo "ai-demo-hw: QEMU_NPU is not an executable: '$(QEMU_NPU)'"; \
+	  echo "             set QEMU_NPU=/path/to/qemu-system-aarch64 (with aerotensor-soc)"; \
+	  exit 1; }
+	QEMU_ARGS="-device aerotensor-soc,addr=0x20000000" \
+	  PATH="$(dir $(QEMU_NPU)):$(PATH)" \
+	  ./ci/smoke-test.sh aarch64 aigemm
 
 run-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/loader/loader.conf
 	QEMU_DISPLAY=$(QEMU_DISPLAY) ./qemu/run-x86_64.sh -no-shutdown

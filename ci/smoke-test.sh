@@ -56,7 +56,10 @@ mkdir -p "$ROOT/build"
 # terminal while stdout is redirected to a file (as happens under `make test`).
 qemu_timeout="${QEMU_TIMEOUT:-90}"
 
-timeout "$qemu_timeout" "$runner" </dev/null >"$log" 2>&1 &
+# Extra QEMU arguments (e.g. "-device aerotensor-soc,addr=0x20000000").
+# Deliberately unquoted for word splitting.
+# shellcheck disable=SC2086
+timeout "$qemu_timeout" "$runner" ${QEMU_ARGS:-} </dev/null >"$log" 2>&1 &
 qemu_pid=$!
 
 deadline=$((SECONDS + qemu_timeout))
