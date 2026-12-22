@@ -89,7 +89,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            clang lld make git \
+            clang lld make git libglib2.0-dev \
             qemu-system-arm qemu-efi-aarch64 ipxe-qemu
 
       # The QEMU build takes ~15 minutes from scratch; the key pins the QEMU
