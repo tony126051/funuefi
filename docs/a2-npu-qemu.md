@@ -7,6 +7,21 @@
 
 ---
 
+## 快速開始(自動化)
+
+funuefi 的 `scripts/build-npu-qemu.sh` 已把下列所有步驟自動化:
+
+```sh
+make npu-qemu      # 建置到 build/qemu-npu/qemu-src/build/qemu-system-aarch64
+
+make ai-demo-hw QEMU_NPU=$PWD/build/qemu-npu/qemu-src/build/qemu-system-aarch64
+make ai-irq-demo QEMU_NPU=$PWD/build/qemu-npu/qemu-src/build/qemu-system-aarch64
+```
+
+以下為手動步驟的完整記錄,供除錯與理解使用。
+
+---
+
 ## 階段 0:前置條件
 
 - 主機: x86_64 Linux、4 核心、約 85 GB 可用空間
@@ -138,8 +153,33 @@ aerotensor-soc: write offset=0x100004 value=0x1
 
 即 axcompute `ring_doorbell()` 對 `NPU_TILE_BASE + 0x04`(裝置基底 + `0x100004`)的寫入確實送達裝置模型,而非落入 PCIe MMIO 空洞。
 
+## HBU 中斷驗證(`make ai-irq-demo`)
+
+Guest 端:`aerotensorg1/arceos/examples/ai-npu-irq-demo`(建置需 `FEATURES=irq`)。
+
+流程:註冊 GIC SPI handler → 寫 HBU `GROUP_CFG = 1` → 寫 `ARRIVE_PULSE = 0` → 裝置完成 reduction 並拉高 IRQ → handler 讀 `STATUS_MASK` 應答 → 主迴圈檢查 `reduce_cmd` bit 30。
+
+```sh
+make ai-irq-demo QEMU_NPU=/path/to/qemu-system-aarch64
+```
+
+輸出:
+
+```
+[NPU-IRQ] irq count   = 1
+[NPU-IRQ] reduce_cmd = 0x40000000
+[NPU-IRQ] status_mask = 0x0
+[NPU-IRQ] PASS: HBU reduction interrupt verified
+```
+
+### 除錯中發現的三件事
+
+1. **IRQ ID 對應**:QEMU GIC 的 gpio input index 是 SPI 編號(`input 0 = SPI 0 = ID 32`)。virt platform bus 從 SPI 112 起,所以 tile 0 = SPI 112 = **GIC ID 144**(不是 112)。G1 晶片本身的規劃是 SPI 64–79,與 QEMU 視窗不同。
+2. **level-triggered IRQ 不能脈衝**:GIC 對 level-sensitive SPI 在電平拉低時不會保留 pending,裝置原本 `qemu_set_irq(1); qemu_set_irq(0);` 會被吞掉。改為裝置保持電平,guest 讀 `STATUS_MASK` 應答後才拉低。
+3. **GICv2**:TCG 下 virt 預設 GICv2,ArceOS 用 `arm_gic_driver` v2;`FEATURES=irq` 才會初始化 GIC。
+
 ## 已知限制
 
-- `aerotensor_soc.c` 目前只實作 HBU(屏障/加法樹)暫存器(`0x0`–`0x20`);NPU tile 陣列與 GEMM 引擎尚未建模。
+- `aerotensor_soc.c` 目前只實作 HBU(屏障/加法樹)暫存器(`0x0`–`0x20`)與其 IRQ;NPU tile 陣列與 GEMM 引擎尚未建模(下一步,見 backlog)。
 - 因此 ai-gemm-demo 的 GEMM 結果目前來自 axcompute 的軟體模擬(`process_in_flight`);本文驗證的是 MMIO 通道、裝置映射與 doorbell。
 - 自訂 QEMU 只建 `aarch64-softmmu`,且含上述四處本機修補,並非上游行為。

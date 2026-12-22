@@ -151,6 +151,34 @@
 
 ## 進度記錄
 
+### 2026-12-22 — 項目 3:HBU 中斷經 GIC 送達並被 guest 處理 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4 延伸(NPU IRQ) |
+| 驗證 | `make ai-irq-demo QEMU_NPU=...` PASS;guest 收到 IRQ,`reduce_cmd = 0x40000000`,handler 應答後 `status_mask = 0` |
+| 文件 | `docs/a2-npu-qemu.md`(HBU 中斷驗證一節) |
+
+**變更**
+
+- `aerotensorg1/qemu/hw/misc/aerotensor_soc.c`:IRQ 改為保持電平、讀 `STATUS_MASK` 應答;移除脈衝式觸發。
+- `aerotensorg1/arceos/examples/ai-npu-irq-demo`:新增,註冊 GIC SPI handler、觸發 HBU reduction、檢查完成位元。
+- funuefi:`ai-irq-image` / `ai-irq-demo` target、`assets/test/loader-npuirq.conf`、smoke-test `aarch64:npuirq`。
+
+**發現**
+
+- QEMU virt platform bus 的 IRQ 從 SPI 112 起 → tile 0 = GIC ID 144(G1 晶片規劃為 SPI 64–79,兩者不同)。
+- GIC 對 level-triggered SPI 不保留短脈衝,裝置需保持電平直到 guest 應答。
+- TCG 下 virt 為 GICv2,guest 需以 `FEATURES=irq` 建置。
+
+### 2026-12-22 — 項目 4+1:QEMU 建置自動化,裝置修正已推送 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4 延伸(A2 收尾) |
+| 驗證 | `make npu-qemu` 從零建置成功;`e177d1a` 已推上 aerotensorg1 |
+| 產物 | `scripts/build-npu-qemu.sh`(QEMU clone、本機相依、裝置接入、configure、編譯) |
+
 ### 2026-12-22 — A2:自訂 QEMU NPU 裝置,doorbell 到達裝置 ✅
 
 | 項目 | 內容 |

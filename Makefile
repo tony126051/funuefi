@@ -63,7 +63,7 @@ A64_OBJS := $(OBJ)/aarch64/main.o \
 
 .PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 \
         test-linux-x86_64 test-linux-aarch64 test-elf-x86_64 test-elf-aarch64 \
-        ai-demo ai-demo-image ai-demo-hw run run-x86_64 run-aarch64 lint clean FORCE
+        ai-demo ai-demo-image ai-demo-hw ai-irq-demo ai-irq-image npu-qemu run run-x86_64 run-aarch64 lint clean FORCE
 
 # Tests share qemu/esp, so they must not run concurrently.
 .NOTPARALLEL:
@@ -228,6 +228,33 @@ ai-demo-hw: ai-demo-image
 	QEMU_ARGS="-device aerotensor-soc,addr=0x20000000" \
 	  PATH="$(dir $(QEMU_NPU)):$(PATH)" \
 	  ./ci/smoke-test.sh aarch64 aigemm
+
+# HBU interrupt demo: the NPU device raises GIC SPIs and the guest handles
+# them. Requires QEMU_NPU (see npu-qemu).
+ai-irq-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
+	@test -d "$(AEROTENSOR_ARCEOS)" || { \
+	  echo "ai-irq-demo: AeroTensor ArceOS checkout not found: $(AEROTENSOR_ARCEOS)"; \
+	  exit 1; }
+	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) defconfig ARCH=aarch64
+	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) \
+	  A=examples/ai-npu-irq-demo ARCH=aarch64 FEATURES=irq
+	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
+	cp $(AEROTENSOR_ARCEOS)/examples/ai-npu-irq-demo/ai-npu-irq-demo_aarch64-qemu-virt.elf \
+	  $(ESP_DIR)/kernel/npuirq.elf
+	cp assets/test/loader-npuirq.conf $(ESP_DIR)/loader/loader.conf
+
+ai-irq-demo: ai-irq-image
+	@test -x "$(QEMU_NPU)" || { \
+	  echo "ai-irq-demo: QEMU_NPU is not an executable: '$(QEMU_NPU)'"; \
+	  exit 1; }
+	QEMU_ARGS="-device aerotensor-soc,addr=0x20000000" \
+	  PATH="$(dir $(QEMU_NPU)):$(PATH)" \
+	  ./ci/smoke-test.sh aarch64 npuirq
+
+# Build qemu-system-aarch64 with the AeroTensor NPU/HBU device model.
+# The binary ends up in build/qemu-npu/qemu-src/build/qemu-system-aarch64.
+npu-qemu:
+	./scripts/build-npu-qemu.sh
 
 run-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/loader/loader.conf
 	QEMU_DISPLAY=$(QEMU_DISPLAY) ./qemu/run-x86_64.sh -no-shutdown

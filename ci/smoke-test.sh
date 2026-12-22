@@ -35,6 +35,11 @@ case "$arch:$mode" in
     qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
+  aarch64:npuirq)
+    markers=("[NPU-IRQ] PASS: HBU reduction interrupt verified")
+    qemu="qemu-system-$arch"
+    runner="$ROOT/qemu/run-aarch64.sh"
+    ;;
   *)
     echo "unknown architecture/mode: $arch/$mode" >&2
     exit 2
