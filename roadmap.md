@@ -130,10 +130,15 @@
 - [ ] 設定檔 schema 與驗證
 - [ ] 多語言選單
 - [ ] 開機倒數與上次成功開機記憶(NVRAM)
-- [ ] 推送 aerotensorg1 `e177d1a`(aerotensor-soc 裝置修正)到遠端
-- [ ] QEMU NPU 模型:補上 tile 陣列、SQE 解析與 GEMM 引擎(目前 GEMM 仍為 axcompute 軟體模擬)
-- [ ] 以 HBU reduction 路徑驗證 NPU 中斷(IRQ 64–79)
-- [ ] 自訂 QEMU 建置自動化(目前手動,步驟見 `docs/a2-npu-qemu.md`)
+- [x] 推送 aerotensorg1 `e177d1a`(aerotensor-soc 裝置修正)到遠端
+- [x] QEMU NPU 模型:SQE 解析、tile doorbell/status 與 GEMM 引擎
+- [x] 以 HBU reduction 路徑驗證 NPU 中斷
+- [x] 自訂 QEMU 建置自動化(`make npu-qemu`)與 CI 硬體 demo job
+- [ ] NPU 模型:非同步完成(CQE 中斷驅動,目前 guest 是 busy-wait 等 STATUS)
+- [ ] NPU 模型:多 tile 平行與 barrier 同步
+- [ ] NPU 模型:SMMUv3 位址轉換(目前 guest 先轉好實體位址)
+- [ ] NPU 模型:效能 / cycle 模型(目前 cycle_count 為粗估)
+- [ ] GICv3 ITS / MSI 中斷路徑(目前為 GICv2 SPI)
 
 ---
 
