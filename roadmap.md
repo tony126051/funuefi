@@ -134,7 +134,7 @@
 - [x] QEMU NPU 模型:SQE 解析、tile doorbell/status 與 GEMM 引擎
 - [x] 以 HBU reduction 路徑驗證 NPU 中斷
 - [x] 自訂 QEMU 建置自動化(`make npu-qemu`)與 CI 硬體 demo job
-- [ ] NPU 模型:非同步完成(CQE 中斷驅動,目前 guest 是 busy-wait 等 STATUS)
+- [x] NPU 模型:非同步完成(CQE 中斷驅動)
 - [ ] NPU 模型:多 tile 平行與 barrier 同步
 - [ ] NPU 模型:SMMUv3 位址轉換(目前 guest 先轉好實體位址)
 - [ ] NPU 模型:效能 / cycle 模型(目前 cycle_count 為粗估)
@@ -155,6 +155,24 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-22 — NPU 非同步完成:CQE 中斷驅動 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4 延伸(NPU async CQE) |
+| 驗證 | `make ai-demo-hw` PASS:`Completion IRQs: 1`;`wait_complete` 以 `wfe` 等待,不再 busy-wait |
+| 回歸 | `make ai-demo`(軟體)、`make ai-irq-demo`(HBU IRQ)皆 PASS |
+
+**變更**
+
+- 裝置:GEMM 完成並寫入 CQE 後拉高 tile IRQ;讀取 `STATUS` 應答。
+- axcompute:16 個 tile IRQ handler(讀 `STATUS` 應答、遞增完成計數)、`wait_complete`/`is_token_done`/`poll_cqe` 改用中斷發布的計數、硬體模式 `push_sqe` 立即返回。
+- funuefi:aigemm 以 `FEATURES=irq` 建置;`aigemm-hw` marker 加上 `Completion IRQs: 1`。
+
+**已知事項**
+
+- IRQ handler 以全域原子計數發布 CQE;多 tile 平行仍需 per-tile 狀態。
 
 ### 2026-12-22 — 項目 2:NPU GEMM 引擎模型,GEMM 在裝置上執行 ✅
 

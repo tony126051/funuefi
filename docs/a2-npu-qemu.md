@@ -191,7 +191,7 @@ make ai-irq-demo QEMU_NPU=/path/to/qemu-system-aarch64
 | `0x0110` | `QUEUE_DEPTH` | ring 深度 |
 | `0x0118` | `DEVICE_MAGIC` | 唯讀:`0x41544E31`("ATN1"),guest 用來偵測裝置 |
 | tile `0x100000 + i*0x10000` + `0x04` | `DOORBELL` | 寫入 sq_tail,裝置開始處理 |
-| tile + `0x08` | `STATUS` | bit0 = done,bit1 = error |
+| tile + `0x08` | `STATUS` | bit0 = done,bit1 = error;讀取會應答完成中斷 |
 
 SQE(64B)/CQE(16B)格式與 `axcompute/src/device.rs` 相同。
 
@@ -199,8 +199,8 @@ SQE(64B)/CQE(16B)格式與 `axcompute/src/device.rs` 相同。
 
 1. Guest 首次送命令時,把 SQ/CQ 的**實體位址**與深度寫入裝置(`axhal::mem::virt_to_phys`)。
 2. SQE 內的 A/B/C 位址轉為實體位址後寫入 SQ,再敲 doorbell。
-3. 裝置以 DMA 讀 SQE、讀矩陣、算 GEMM(含 ReLU)、寫回 C、把 CQE 寫到 CQ,設 `STATUS.done`。
-4. Guest 等待 `STATUS.done`,推進自己的 cq_tail;`wait_complete` 從 CQ 取得 CQE。
+3. 裝置以 DMA 讀 SQE、讀矩陣、算 GEMM(含 ReLU)、寫回 C、把 CQE 寫到 CQ,設 `STATUS.done`,並拉高該 tile 的 IRQ。
+4. Guest 的 tile IRQ handler 讀 `STATUS` 應答中斷並遞增完成計數;`wait_complete` 以 `wfe` 睡眠等待,`is_token_done` 只掃描已由中斷發布的 CQE。
 
 沒有裝置時(`DEVICE_MAGIC` 讀不到),axcompute 維持原本的軟體 GEMM。
 
@@ -215,5 +215,6 @@ make ai-demo-hw   # 硬體模型: Compute path: AeroTensor hardware
 
 ## 已知限制
 
-- `aerotensor_soc.c` 已實作 HBU(含 IRQ)、tile doorbell/status 與 GEMM 引擎;尚未建模:多 tile 平行、SMMU 位址轉換、效能模型。
+- `aerotensor_soc.c` 已實作 HBU(含 IRQ)、tile doorbell/status、GEMM 引擎與完成中斷;尚未建模:多 tile 平行、SMMU 位址轉換、效能模型。
+- 硬體模式下 CQ 的 head/tail 為自由遞增計數(由中斷 handler 發布),與軟體路徑的 ring 索引不同;同一開機只會走其中一條。
 - 自訂 QEMU 只建 `aarch64-softmmu`,且含上述四處本機修補,並非上游行為。

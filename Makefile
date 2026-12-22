@@ -209,7 +209,7 @@ ai-demo-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
 	  echo "         set AEROTENSOR_ARCEOS=/path/to/aerotensorg1/arceos"; \
 	  exit 1; }
 	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) defconfig ARCH=aarch64
-	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) A=examples/ai-gemm-demo ARCH=aarch64
+	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) A=examples/ai-gemm-demo ARCH=aarch64 FEATURES=irq
 	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
 	cp $(AI_GEMM_ELF) $(ESP_DIR)/kernel/aigemm.elf
 	cp assets/test/loader-aigemm.conf $(ESP_DIR)/loader/loader.conf
