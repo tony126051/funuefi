@@ -130,6 +130,10 @@
 - [ ] 設定檔 schema 與驗證
 - [ ] 多語言選單
 - [ ] 開機倒數與上次成功開機記憶(NVRAM)
+- [ ] 推送 aerotensorg1 `e177d1a`(aerotensor-soc 裝置修正)到遠端
+- [ ] QEMU NPU 模型:補上 tile 陣列、SQE 解析與 GEMM 引擎(目前 GEMM 仍為 axcompute 軟體模擬)
+- [ ] 以 HBU reduction 路徑驗證 NPU 中斷(IRQ 64–79)
+- [ ] 自訂 QEMU 建置自動化(目前手動,步驟見 `docs/a2-npu-qemu.md`)
 
 ---
 
