@@ -178,8 +178,42 @@ make ai-irq-demo QEMU_NPU=/path/to/qemu-system-aarch64
 2. **level-triggered IRQ 不能脈衝**:GIC 對 level-sensitive SPI 在電平拉低時不會保留 pending,裝置原本 `qemu_set_irq(1); qemu_set_irq(0);` 會被吞掉。改為裝置保持電平,guest 讀 `STATUS_MASK` 應答後才拉低。
 3. **GICv2**:TCG 下 virt 預設 GICv2,ArceOS 用 `arm_gic_driver` v2;`FEATURES=irq` 才會初始化 GIC。
 
+## NPU GEMM 引擎(項目 2)
+
+裝置模型現在會解析 SQE、執行 FP16 GEMM 並回寫 CQE。
+
+### 暫存器
+
+| 位址 | 名稱 | 說明 |
+| --- | --- | --- |
+| `0x0100` | `SQ_BASE` | Submission Queue 實體位址(guest 設定) |
+| `0x0108` | `CQ_BASE` | Completion Queue 實體位址 |
+| `0x0110` | `QUEUE_DEPTH` | ring 深度 |
+| `0x0118` | `DEVICE_MAGIC` | 唯讀:`0x41544E31`("ATN1"),guest 用來偵測裝置 |
+| tile `0x100000 + i*0x10000` + `0x04` | `DOORBELL` | 寫入 sq_tail,裝置開始處理 |
+| tile + `0x08` | `STATUS` | bit0 = done,bit1 = error |
+
+SQE(64B)/CQE(16B)格式與 `axcompute/src/device.rs` 相同。
+
+### 流程
+
+1. Guest 首次送命令時,把 SQ/CQ 的**實體位址**與深度寫入裝置(`axhal::mem::virt_to_phys`)。
+2. SQE 內的 A/B/C 位址轉為實體位址後寫入 SQ,再敲 doorbell。
+3. 裝置以 DMA 讀 SQE、讀矩陣、算 GEMM(含 ReLU)、寫回 C、把 CQE 寫到 CQ,設 `STATUS.done`。
+4. Guest 等待 `STATUS.done`,推進自己的 cq_tail;`wait_complete` 從 CQ 取得 CQE。
+
+沒有裝置時(`DEVICE_MAGIC` 讀不到),axcompute 維持原本的軟體 GEMM。
+
+### 驗證
+
+```sh
+make ai-demo      # 軟體路徑: Compute path: software emulation
+make ai-demo-hw   # 硬體模型: Compute path: AeroTensor hardware
+```
+
+兩者都必須通過 `Output verification PASSED: C[0..256] = 32.0`;硬體模式下 guest 不執行軟體 GEMM,結果由裝置 DMA 計算。
+
 ## 已知限制
 
-- `aerotensor_soc.c` 目前只實作 HBU(屏障/加法樹)暫存器(`0x0`–`0x20`)與其 IRQ;NPU tile 陣列與 GEMM 引擎尚未建模(下一步,見 backlog)。
-- 因此 ai-gemm-demo 的 GEMM 結果目前來自 axcompute 的軟體模擬(`process_in_flight`);本文驗證的是 MMIO 通道、裝置映射與 doorbell。
+- `aerotensor_soc.c` 已實作 HBU(含 IRQ)、tile doorbell/status 與 GEMM 引擎;尚未建模:多 tile 平行、SMMU 位址轉換、效能模型。
 - 自訂 QEMU 只建 `aarch64-softmmu`,且含上述四處本機修補,並非上游行為。

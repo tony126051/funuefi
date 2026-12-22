@@ -151,6 +151,21 @@
 
 ## 進度記錄
 
+### 2026-12-22 — 項目 2:NPU GEMM 引擎模型,GEMM 在裝置上執行 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4 延伸(NPU GEMM) |
+| 驗證 | `make ai-demo-hw` PASS:`Compute path: AeroTensor hardware`,`Output verification PASSED`,guest 端軟體 GEMM 未執行 |
+| 回歸 | `make ai-demo`(軟體路徑)、`make ai-irq-demo`(HBU IRQ)仍 PASS |
+
+**變更**
+
+- `aerotensorg1/qemu/hw/misc/aerotensor_soc.c`:新增 SQ/CQ 基底、深度、magic 暫存器與 tile doorbell/status;SQE 解析、FP16 GEMM(含 ReLU)、CQE 回寫(DMA)。
+- `aerotensorg1/arceos/modules/axcompute`:偵測裝置 magic、設定隊列基底、SQE 位址轉實體位址、等待裝置完成;無裝置時維持軟體路徑。
+- `ai-gemm-demo`:輸出 `Compute path: AeroTensor hardware` / `software emulation`。
+- funuefi:smoke-test 新增 `aarch64:aigemm-hw`,`ai-demo-hw` 改用它。
+
 ### 2026-12-22 — 項目 3:HBU 中斷經 GIC 送達並被 guest 處理 ✅
 
 | 項目 | 內容 |

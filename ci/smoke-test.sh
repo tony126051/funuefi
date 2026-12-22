@@ -31,7 +31,12 @@ case "$arch:$mode" in
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:aigemm)
-    markers=("Output verification PASSED" "[SUCCESS] AI GEMM Demo Completed")
+    markers=("Compute path: software emulation" "Output verification PASSED" "[SUCCESS] AI GEMM Demo Completed")
+    qemu="qemu-system-$arch"
+    runner="$ROOT/qemu/run-aarch64.sh"
+    ;;
+  aarch64:aigemm-hw)
+    markers=("Compute path: AeroTensor hardware" "Output verification PASSED" "[SUCCESS] AI GEMM Demo Completed")
     qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;

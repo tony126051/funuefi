@@ -227,7 +227,7 @@ ai-demo-hw: ai-demo-image
 	  exit 1; }
 	QEMU_ARGS="-device aerotensor-soc,addr=0x20000000" \
 	  PATH="$(dir $(QEMU_NPU)):$(PATH)" \
-	  ./ci/smoke-test.sh aarch64 aigemm
+	  ./ci/smoke-test.sh aarch64 aigemm-hw
 
 # HBU interrupt demo: the NPU device raises GIC SPIs and the guest handles
 # them. Requires QEMU_NPU (see npu-qemu).
