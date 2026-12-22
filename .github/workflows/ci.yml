@@ -62,7 +62,9 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/aerotensorg1/arceos"
           rustup show
-          cargo install cargo-axplat --locked
+          # cargo-axplat provides axconfig-gen; build it with the runner's
+          # stable toolchain, not the pinned ArceOS nightly.
+          cargo +stable install cargo-axplat --locked
 
       - name: Fetch EDK2 headers
         run: make headers
