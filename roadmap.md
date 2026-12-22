@@ -147,6 +147,32 @@
 
 ## 進度記錄
 
+### 2026-12-22 — Phase A:funuefi → AeroTensor-G1 ArceOS 完整鏈路 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M4 延伸(AI demo) |
+| 驗證 | `make ai-demo` PASS:aigemm 在 AArch64 QEMU 開機,GEMM 輸出驗證通過(`C[0..256] = 32.0`) |
+| 證據 | `docs/logs/aigemm-aarch64.txt`、`docs/images/aigemm-aarch64.png` |
+
+**變更(funuefi)**
+
+- `make ai-demo`:建 AeroTensor ArceOS(ai-gemm-demo)→ 放入 ESP → funuefi 開機 → marker 檢查。
+- `assets/test/loader-aigemm.conf`(`bootarg = fdt`、`load_offset = 0xffff000000000000`)。
+- `ci/smoke-test.sh`:新增 `aarch64:aigemm` 模式;marker 改用固定字串比對(`grep -F`)。
+- CI 新增 `ai-demo` job(clone aerotensorg1、安裝 Rust toolchain 與 `cargo-axplat`)。
+
+**變更(aerotensorg1/arceos `examples/ai-gemm-demo`)**
+
+- 補 `extern crate axstd`:否則 axruntime/entry 被 linker GC,ELF 為空。
+- 移除自訂 `#[panic_handler]`(與 axruntime 的 lang item 衝突)。
+- 直接寫 PL011 實體位址 `0x09000000` 改走 axstd console(高半區沒有 identity mapping,原本會 Data Abort)。
+- 移除 syscon poweroff,改為 `main` 返回後由 ArceOS 關機。
+
+**已知事項**
+
+- NPU 運算目前走 axcompute 的軟體模擬(`process_in_flight`);自訂 QEMU `aerotensor-soc` 尚未建置,硬體路徑未驗證。
+
 ### 2026-12-21 — ArceOS x86_64 開機畫面圖(文件)
 
 | 項目 | 內容 |

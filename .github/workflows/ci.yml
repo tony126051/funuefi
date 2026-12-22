@@ -42,3 +42,35 @@ jobs:
             build/BOOT*.EFI
             build/qemu-*.log
           if-no-files-found: warn
+
+  ai-demo:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checkout AeroTensor-G1 (ArceOS)
+        run: git clone --depth 1 https://github.com/tony126051/aerotensorg1.git "$RUNNER_TEMP/aerotensorg1"
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang lld make git \
+            qemu-system-arm qemu-efi-aarch64
+
+      - name: Install Rust toolchain
+        run: |
+          cd "$RUNNER_TEMP/aerotensorg1/arceos"
+          rustup show
+          cargo install cargo-axplat --locked
+
+      - name: Fetch EDK2 headers
+        run: make headers
+
+      - name: Build funuefi (AArch64)
+        run: make aarch64
+
+      - name: Run AI demo (funuefi -> AeroTensor ArceOS -> NPU GEMM)
+        env:
+          AEROTENSOR_ARCEOS: ${{ runner.temp }}/aerotensorg1/arceos
+        run: make ai-demo

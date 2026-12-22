@@ -30,6 +30,11 @@ case "$arch:$mode" in
     qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
+  aarch64:aigemm)
+    markers=("Output verification PASSED" "[SUCCESS] AI GEMM Demo Completed")
+    qemu="qemu-system-$arch"
+    runner="$ROOT/qemu/run-aarch64.sh"
+    ;;
   *)
     echo "unknown architecture/mode: $arch/$mode" >&2
     exit 2
@@ -58,7 +63,7 @@ deadline=$((SECONDS + qemu_timeout))
 while kill -0 "$qemu_pid" 2>/dev/null; do
   missing=0
   for marker in "${markers[@]}"; do
-    grep -q "$marker" "$log" || missing=1
+    grep -Fq "$marker" "$log" || missing=1
   done
   if [[ "$missing" -eq 0 ]]; then
     break
@@ -74,7 +79,7 @@ wait "$qemu_pid" 2>/dev/null || true
 
 failed=0
 for marker in "${markers[@]}"; do
-  if ! grep -q "$marker" "$log"; then
+  if ! grep -Fq "$marker" "$log"; then
     echo "FAIL: $arch/$mode (marker '$marker' not found in $log)" >&2
     failed=1
   fi

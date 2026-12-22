@@ -8,6 +8,7 @@
 #   make           # build both architectures
 #   make esp       # stage binaries and loader.conf into qemu/esp
 #   make test      # boot both architectures in QEMU and check the output
+#   make ai-demo   # funuefi -> AeroTensor-G1 ArceOS -> NPU GEMM (AArch64)
 #   make lint      # shellcheck the scripts (skipped if not installed)
 
 CLANG     ?= clang
@@ -18,6 +19,10 @@ BUILD     ?= build
 OBJ       := $(BUILD)/obj
 GEN       := $(BUILD)/gen
 ESP_DIR   := qemu/esp
+
+# AeroTensor-G1 ArceOS checkout used by `make ai-demo`.
+AEROTENSOR_ARCEOS ?= $(abspath ../aerotensorg1/arceos)
+AI_GEMM_ELF       := $(AEROTENSOR_ARCEOS)/examples/ai-gemm-demo/ai-gemm-demo_aarch64-qemu-virt.elf
 
 VERSION   ?= 0.1.0
 GIT_REV   := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -58,7 +63,7 @@ A64_OBJS := $(OBJ)/aarch64/main.o \
 
 .PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 \
         test-linux-x86_64 test-linux-aarch64 test-elf-x86_64 test-elf-aarch64 \
-        run run-x86_64 run-aarch64 lint clean FORCE
+        ai-demo run run-x86_64 run-aarch64 lint clean FORCE
 
 # Tests share qemu/esp, so they must not run concurrently.
 .NOTPARALLEL:
@@ -195,6 +200,20 @@ test-elf-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(BUILD)/test_os_aarch64.elf
 	./ci/smoke-test.sh aarch64 elf
 
 test: test-x86_64 test-aarch64
+
+# End-to-end AI demo: funuefi -> AeroTensor-G1 ArceOS -> NPU GEMM (AArch64).
+# Requires the AeroTensor-G1 ArceOS checkout (AEROTENSOR_ARCEOS).
+ai-demo: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
+	@test -d "$(AEROTENSOR_ARCEOS)" || { \
+	  echo "ai-demo: AeroTensor ArceOS checkout not found: $(AEROTENSOR_ARCEOS)"; \
+	  echo "         set AEROTENSOR_ARCEOS=/path/to/aerotensorg1/arceos"; \
+	  exit 1; }
+	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) defconfig ARCH=aarch64
+	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) A=examples/ai-gemm-demo ARCH=aarch64
+	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
+	cp $(AI_GEMM_ELF) $(ESP_DIR)/kernel/aigemm.elf
+	cp assets/test/loader-aigemm.conf $(ESP_DIR)/loader/loader.conf
+	./ci/smoke-test.sh aarch64 aigemm
 
 run-x86_64: $(ESP_DIR)/EFI/BOOT/BOOTX64.EFI $(ESP_DIR)/loader/loader.conf
 	QEMU_DISPLAY=$(QEMU_DISPLAY) ./qemu/run-x86_64.sh -no-shutdown

@@ -36,7 +36,10 @@ make           # 產出 build/BOOTX64.EFI 與 build/BOOTAA64.EFI
 make test-x86_64   # QEMU + OVMF,檢查 serial 輸出
 make test-aarch64  # QEMU + AAVMF,檢查 serial 輸出
 make test          # 兩者都跑
+make ai-demo       # funuefi -> AeroTensor-G1 ArceOS -> NPU GEMM(AArch64)
 ```
+
+`make ai-demo` 需要 AeroTensor-G1 的 ArceOS checkout,預設 `../aerotensorg1/arceos`,可用 `AEROTENSOR_ARCEOS=/path/to/arceos` 覆寫。
 
 或手動:
 
@@ -60,6 +63,10 @@ make run-aarch64
 ArceOS helloworld 在 QEMU x86_64 上由 funuefi 以 Multiboot1 handoff 開機(serial console 的實際輸出,渲染為終端機樣式):
 
 ![ArceOS x86_64 hello world under funuefi](docs/images/arceos-x86_64-hello.png)
+
+AeroTensor-G1 AI native OS 在 funuefi 下開機並完成 NPU GEMM demo(AArch64,`make ai-demo`):
+
+![AeroTensor AI GEMM demo under funuefi](docs/images/aigemm-aarch64.png)
 
 ## 目錄結構
 
