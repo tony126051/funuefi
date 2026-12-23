@@ -22,7 +22,6 @@ ESP_DIR   := qemu/esp
 
 # AeroTensor-G1 ArceOS checkout used by `make ai-demo`.
 AEROTENSOR_ARCEOS ?= $(abspath ../aerotensorg1/arceos)
-AI_GEMM_ELF       := $(AEROTENSOR_ARCEOS)/examples/ai-gemm-demo/ai-gemm-demo_aarch64-qemu-virt.elf
 
 VERSION   ?= 0.1.0
 GIT_REV   := $(shell git rev-parse --short HEAD 2>/dev/null || echo unknown)
@@ -201,18 +200,32 @@ test-elf-aarch64: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI $(BUILD)/test_os_aarch64.elf
 
 test: test-x86_64 test-aarch64
 
-# End-to-end AI demo: funuefi -> AeroTensor-G1 ArceOS -> NPU GEMM (AArch64).
-# Requires the AeroTensor-G1 ArceOS checkout (AEROTENSOR_ARCEOS).
-ai-demo-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
+define build-arceos-image
 	@test -d "$(AEROTENSOR_ARCEOS)" || { \
-	  echo "ai-demo: AeroTensor ArceOS checkout not found: $(AEROTENSOR_ARCEOS)"; \
+	  echo "$(1): AeroTensor ArceOS checkout not found: $(AEROTENSOR_ARCEOS)"; \
 	  echo "         set AEROTENSOR_ARCEOS=/path/to/aerotensorg1/arceos"; \
 	  exit 1; }
 	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) defconfig ARCH=aarch64
-	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) A=examples/ai-gemm-demo ARCH=aarch64 FEATURES=irq
+	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) A=$(2) ARCH=aarch64 FEATURES=irq
 	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
-	cp $(AI_GEMM_ELF) $(ESP_DIR)/kernel/aigemm.elf
-	cp assets/test/loader-aigemm.conf $(ESP_DIR)/loader/loader.conf
+	cp $(AEROTENSOR_ARCEOS)/$(2)/$(notdir $(2))_aarch64-qemu-virt.elf $(ESP_DIR)/kernel/$(3)
+	cp $(4) $(ESP_DIR)/loader/loader.conf
+endef
+
+define run-npu-smoke
+	@test -x "$(QEMU_NPU)" || { \
+	  echo "$(1): QEMU_NPU is not an executable: '$(QEMU_NPU)'"; \
+	  echo "             set QEMU_NPU=/path/to/qemu-system-aarch64 (with aerotensor-soc)"; \
+	  exit 1; }
+	QEMU_ARGS="-device aerotensor-soc,addr=0x20000000" \
+	  QEMU_BIN="$(QEMU_NPU)" \
+	  ./ci/smoke-test.sh aarch64 $(2)
+endef
+
+# End-to-end AI demo: funuefi -> AeroTensor-G1 ArceOS -> NPU GEMM (AArch64).
+# Requires the AeroTensor-G1 ArceOS checkout (AEROTENSOR_ARCEOS).
+ai-demo-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
+	$(call build-arceos-image,ai-demo,examples/ai-gemm-demo,aigemm.elf,assets/test/loader-aigemm.conf)
 
 ai-demo: ai-demo-image
 	./ci/smoke-test.sh aarch64 aigemm
@@ -221,35 +234,15 @@ ai-demo: ai-demo-image
 # point to a qemu-system-aarch64 built with hw/misc/aerotensor_soc.c.
 QEMU_NPU ?=
 ai-demo-hw: ai-demo-image
-	@test -x "$(QEMU_NPU)" || { \
-	  echo "ai-demo-hw: QEMU_NPU is not an executable: '$(QEMU_NPU)'"; \
-	  echo "             set QEMU_NPU=/path/to/qemu-system-aarch64 (with aerotensor-soc)"; \
-	  exit 1; }
-	QEMU_ARGS="-device aerotensor-soc,addr=0x20000000" \
-	  PATH="$(dir $(QEMU_NPU)):$(PATH)" \
-	  ./ci/smoke-test.sh aarch64 aigemm-hw
+	$(call run-npu-smoke,ai-demo-hw,aigemm-hw)
 
 # HBU interrupt demo: the NPU device raises GIC SPIs and the guest handles
 # them. Requires QEMU_NPU (see npu-qemu).
 ai-irq-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
-	@test -d "$(AEROTENSOR_ARCEOS)" || { \
-	  echo "ai-irq-demo: AeroTensor ArceOS checkout not found: $(AEROTENSOR_ARCEOS)"; \
-	  exit 1; }
-	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) defconfig ARCH=aarch64
-	$(MAKE) -C $(AEROTENSOR_ARCEOS) PWD=$(AEROTENSOR_ARCEOS) \
-	  A=examples/ai-npu-irq-demo ARCH=aarch64 FEATURES=irq
-	@mkdir -p $(ESP_DIR)/kernel $(ESP_DIR)/loader
-	cp $(AEROTENSOR_ARCEOS)/examples/ai-npu-irq-demo/ai-npu-irq-demo_aarch64-qemu-virt.elf \
-	  $(ESP_DIR)/kernel/npuirq.elf
-	cp assets/test/loader-npuirq.conf $(ESP_DIR)/loader/loader.conf
+	$(call build-arceos-image,ai-irq-demo,examples/ai-npu-irq-demo,npuirq.elf,assets/test/loader-npuirq.conf)
 
 ai-irq-demo: ai-irq-image
-	@test -x "$(QEMU_NPU)" || { \
-	  echo "ai-irq-demo: QEMU_NPU is not an executable: '$(QEMU_NPU)'"; \
-	  exit 1; }
-	QEMU_ARGS="-device aerotensor-soc,addr=0x20000000" \
-	  PATH="$(dir $(QEMU_NPU)):$(PATH)" \
-	  ./ci/smoke-test.sh aarch64 npuirq
+	$(call run-npu-smoke,ai-irq-demo,npuirq)
 
 # Build qemu-system-aarch64 with the AeroTensor NPU/HBU device model.
 # The binary ends up in build/qemu-npu/qemu-src/build/qemu-system-aarch64.
@@ -266,7 +259,7 @@ run: run-x86_64
 
 lint:
 	@if command -v shellcheck >/dev/null 2>&1; then \
-		shellcheck qemu/*.sh ci/*.sh; \
+		shellcheck qemu/*.sh ci/*.sh scripts/*.sh; \
 	else \
 		echo "SKIP: shellcheck is not installed"; \
 	fi

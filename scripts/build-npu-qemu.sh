@@ -60,9 +60,14 @@ if need_host_deps; then
   done
 fi
 
+MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null || echo "$(uname -m)-linux-gnu")"
 export PATH="$DEPS/usr/bin:$PATH"
-export PKG_CONFIG_PATH="$DEPS/usr/lib/x86_64-linux-gnu/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+export PKG_CONFIG_PATH="$DEPS/usr/lib/$MULTIARCH/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
 export PYTHONPATH="$DEPS/usr/lib/python3/dist-packages${PYTHONPATH:+:$PYTHONPATH}"
+# The Debian pixman package points at /usr/include, which does not exist when
+# it was extracted elsewhere; redirect the compiler and linker before configure.
+export C_INCLUDE_PATH="$DEPS/usr/include/pixman-1${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
+export LIBRARY_PATH="$DEPS/usr/lib/$MULTIARCH${LIBRARY_PATH:+:$LIBRARY_PATH}"
 
 # --- Device model integration (idempotent) --------------------------------
 cp "$DEVICE_SRC" "$SRC/hw/misc/aerotensor_soc.c"
@@ -81,6 +86,10 @@ if ! grep -q '"aerotensor-soc"' "$SRC/hw/arm/virt.c"; then
   log "allowing aerotensor-soc on the virt machine"
   sed -i '/machine_class_allow_dynamic_sysbus_dev(mc, TYPE_VFIO_PLATFORM);/a\    machine_class_allow_dynamic_sysbus_dev(mc, "aerotensor-soc");' \
     "$SRC/hw/arm/virt.c"
+  grep -q '"aerotensor-soc"' "$SRC/hw/arm/virt.c" || {
+    echo "npu-qemu: failed to patch hw/arm/virt.c (anchor not found)" >&2
+    exit 1
+  }
 fi
 
 # Devices without an FDT binding are simply not described in the device tree.
@@ -88,6 +97,10 @@ if ! grep -q '"aerotensor-soc"' "$SRC/hw/core/sysbus-fdt.c"; then
   log "registering no_fdt_node binding"
   sed -i 's|    TYPE_BINDING(TYPE_RAMFB_DEVICE, no_fdt_node),|    TYPE_BINDING(TYPE_RAMFB_DEVICE, no_fdt_node),\n    TYPE_BINDING("aerotensor-soc", no_fdt_node),|' \
     "$SRC/hw/core/sysbus-fdt.c"
+  grep -q '"aerotensor-soc"' "$SRC/hw/core/sysbus-fdt.c" || {
+    echo "npu-qemu: failed to patch hw/core/sysbus-fdt.c (anchor not found)" >&2
+    exit 1
+  }
 fi
 
 # --- Configure / build -----------------------------------------------------
@@ -102,11 +115,6 @@ if [[ ! -f "$SRC/build/build.ninja" ]]; then
       --disable-werror --disable-plugins
   )
 fi
-
-# The Debian pixman package points at /usr/include, which does not exist when
-# it was extracted elsewhere; redirect the compiler and linker.
-export C_INCLUDE_PATH="$DEPS/usr/include/pixman-1${C_INCLUDE_PATH:+:$C_INCLUDE_PATH}"
-export LIBRARY_PATH="$DEPS/usr/lib/x86_64-linux-gnu${LIBRARY_PATH:+:$LIBRARY_PATH}"
 
 log "building with $JOBS jobs"
 ninja -C "$SRC/build" -j "$JOBS" qemu-system-aarch64
