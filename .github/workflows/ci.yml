@@ -4,6 +4,9 @@ on:
   push:
   pull_request:
 
+env:
+  AEROTENSOR_REV: b6615941da6ff5bace2c51ed5e2dba82ec9c8e91
+
 jobs:
   build-and-test:
     runs-on: ubuntu-24.04
@@ -48,33 +51,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Checkout AeroTensor-G1 (ArceOS)
-        run: git clone --depth 1 https://github.com/tony126051/aerotensorg1.git "$RUNNER_TEMP/aerotensorg1"
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang lld make git \
-            qemu-system-arm qemu-efi-aarch64 ipxe-qemu
-
-      - name: Install Rust toolchain
-        run: |
-          cd "$RUNNER_TEMP/aerotensorg1/arceos"
-          rustup show
-          # cargo-axplat provides axconfig-gen; build it with the runner's
-          # stable toolchain, not the pinned ArceOS nightly.
-          cargo +stable install cargo-axplat --locked
-
-      - name: Fetch EDK2 headers
-        run: make headers
-
-      - name: Build funuefi (AArch64)
-        run: make aarch64
+      - name: Setup AeroTensor-G1 and funuefi
+        id: setup
+        uses: ./.github/actions/setup-aerotensor
+        with:
+          aerotensor-rev: ${{ env.AEROTENSOR_REV }}
 
       - name: Run AI demo (funuefi -> AeroTensor ArceOS -> NPU GEMM)
         env:
-          AEROTENSOR_ARCEOS: ${{ runner.temp }}/aerotensorg1/arceos
+          AEROTENSOR_ARCEOS: ${{ steps.setup.outputs.arceos-dir }}
         run: make ai-demo
 
   ai-demo-hw:
@@ -82,15 +67,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Checkout AeroTensor-G1 (ArceOS)
-        run: git clone --depth 1 https://github.com/tony126051/aerotensorg1.git "$RUNNER_TEMP/aerotensorg1"
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            clang lld make git libglib2.0-dev \
-            qemu-system-arm qemu-efi-aarch64 ipxe-qemu
+      - name: Setup AeroTensor-G1 and funuefi
+        id: setup
+        uses: ./.github/actions/setup-aerotensor
+        with:
+          aerotensor-rev: ${{ env.AEROTENSOR_REV }}
+          extra-packages: libglib2.0-dev
 
       # The QEMU build takes ~15 minutes from scratch; the key pins the QEMU
       # version used by scripts/build-npu-qemu.sh. A hit still recompiles the
@@ -103,29 +85,17 @@ jobs:
 
       - name: Build the NPU QEMU
         env:
-          AEROTENSOR_QEMU_DEVICE: ${{ runner.temp }}/aerotensorg1/qemu/hw/misc/aerotensor_soc.c
+          AEROTENSOR_QEMU_DEVICE: ${{ steps.setup.outputs.device-src }}
         run: make npu-qemu
-
-      - name: Install Rust toolchain
-        run: |
-          cd "$RUNNER_TEMP/aerotensorg1/arceos"
-          rustup show
-          cargo +stable install cargo-axplat --locked
-
-      - name: Fetch EDK2 headers
-        run: make headers
-
-      - name: Build funuefi (AArch64)
-        run: make aarch64
 
       - name: Run AI demo on the NPU device model
         env:
-          AEROTENSOR_ARCEOS: ${{ runner.temp }}/aerotensorg1/arceos
+          AEROTENSOR_ARCEOS: ${{ steps.setup.outputs.arceos-dir }}
           QEMU_NPU: ${{ github.workspace }}/build/qemu-npu/qemu-src/build/qemu-system-aarch64
         run: make ai-demo-hw
 
       - name: Run HBU interrupt demo
         env:
-          AEROTENSOR_ARCEOS: ${{ runner.temp }}/aerotensorg1/arceos
+          AEROTENSOR_ARCEOS: ${{ steps.setup.outputs.arceos-dir }}
           QEMU_NPU: ${{ github.workspace }}/build/qemu-npu/qemu-src/build/qemu-system-aarch64
         run: make ai-irq-demo

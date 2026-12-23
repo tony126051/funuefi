@@ -2,7 +2,7 @@
 # Boot the staged ESP with QEMU + AAVMF (aarch64).
 #
 # Environment overrides:
-#   AAVMF_CODE  AAVMF_VARS_TEMPLATE  AAVMF_VARS
+#   AAVMF_CODE  AAVMF_VARS_TEMPLATE  AAVMF_VARS  QEMU_BIN
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -46,7 +46,7 @@ if [[ ! -f "$AAVMF_VARS" ]]; then
   cp "$AAVMF_VARS_TEMPLATE" "$AAVMF_VARS"
 fi
 
-exec qemu-system-aarch64 \
+exec "${QEMU_BIN:-qemu-system-aarch64}" \
   -machine virt \
   -cpu "${QEMU_CPU:-max}" \
   -m 1G \

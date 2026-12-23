@@ -1,0 +1,62 @@
+name: Setup AeroTensor-G1 and funuefi (AArch64)
+description: Checkout pinned aerotensorg1, install dependencies/Rust, fetch EDK2 headers, and build BOOTAA64.EFI.
+
+inputs:
+  aerotensor-rev:
+    description: Git commit SHA or tag of tony126051/aerotensorg1 to checkout
+    required: true
+  extra-packages:
+    description: Additional apt packages to install
+    required: false
+    default: ""
+
+outputs:
+  arceos-dir:
+    description: Path to the checked-out ArceOS directory
+    value: ${{ steps.paths.outputs.arceos-dir }}
+  device-src:
+    description: Path to aerotensor_soc.c in the checkout
+    value: ${{ steps.paths.outputs.device-src }}
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout AeroTensor-G1 (ArceOS)
+      shell: bash
+      run: |
+        git init "$RUNNER_TEMP/aerotensorg1"
+        git -C "$RUNNER_TEMP/aerotensorg1" remote add origin https://github.com/tony126051/aerotensorg1.git
+        git -C "$RUNNER_TEMP/aerotensorg1" fetch --depth 1 origin "${{ inputs.aerotensor-rev }}"
+        git -C "$RUNNER_TEMP/aerotensorg1" checkout --detach FETCH_HEAD
+
+    - name: Set output paths
+      id: paths
+      shell: bash
+      run: |
+        echo "arceos-dir=$RUNNER_TEMP/aerotensorg1/arceos" >> "$GITHUB_OUTPUT"
+        echo "device-src=$RUNNER_TEMP/aerotensorg1/qemu/hw/misc/aerotensor_soc.c" >> "$GITHUB_OUTPUT"
+
+    - name: Install dependencies
+      shell: bash
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          clang lld make git \
+          qemu-system-arm qemu-efi-aarch64 ipxe-qemu ${{ inputs.extra-packages }}
+
+    - name: Install Rust toolchain
+      shell: bash
+      run: |
+        cd "$RUNNER_TEMP/aerotensorg1/arceos"
+        rustup show
+        # cargo-axplat provides axconfig-gen; build it with the runner's
+        # stable toolchain, not the pinned ArceOS nightly.
+        cargo +stable install cargo-axplat --locked
+
+    - name: Fetch EDK2 headers
+      shell: bash
+      run: make headers
+
+    - name: Build funuefi (AArch64)
+      shell: bash
+      run: make aarch64

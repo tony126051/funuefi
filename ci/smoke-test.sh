@@ -2,47 +2,41 @@
 # Boot a staged image in QEMU and assert that the expected markers show up
 # on the serial console.
 #
-# Usage: ci/smoke-test.sh <x86_64|aarch64> [linux|elf]
+# Usage: ci/smoke-test.sh <x86_64|aarch64> [linux|elf|aigemm|aigemm-hw|npuirq]
 set -euo pipefail
 
-arch="${1:?usage: smoke-test.sh <x86_64|aarch64> [linux|elf]}"
+arch="${1:?usage: smoke-test.sh <x86_64|aarch64> [linux|elf|aigemm|aigemm-hw|npuirq]}"
 mode="${2:-linux}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+qemu="${QEMU_BIN:-qemu-system-$arch}"
 
 case "$arch:$mode" in
   x86_64:linux)
     markers=("Hello from x86_64" "M4 menu selected" "test kernel stub running")
-    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-x86_64.sh"
     ;;
   x86_64:elf)
     markers=("Hello from x86_64" "M4 menu selected testos" "test OS running after ExitBootServices")
-    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-x86_64.sh"
     ;;
   aarch64:linux)
     markers=("Hello from aarch64" "M4 menu selected" "test kernel stub running")
-    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:elf)
     markers=("Hello from aarch64" "M4 menu selected testos" "test OS running after ExitBootServices")
-    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:aigemm)
-    markers=("Compute path: software emulation" "Output verification PASSED" "[SUCCESS] AI GEMM Demo Completed")
-    qemu="qemu-system-$arch"
+    markers=("Compute path: software emulation" "Output verification PASSED: C[0..256] = 32.0" "[SUCCESS] AI GEMM Demo Completed")
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:aigemm-hw)
-    markers=("Compute path: AeroTensor hardware" "Completion IRQs: 1" "Output verification PASSED" "[SUCCESS] AI GEMM Demo Completed")
-    qemu="qemu-system-$arch"
+    markers=("Compute path: AeroTensor hardware" "Completion IRQs: 1" "Output verification PASSED: C[0..256] = 32.0" "[SUCCESS] AI GEMM Demo Completed")
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:npuirq)
     markers=("[NPU-IRQ] PASS: HBU reduction interrupt verified")
-    qemu="qemu-system-$arch"
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   *)
