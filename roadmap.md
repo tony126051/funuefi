@@ -156,6 +156,25 @@
 
 ## 進度記錄
 
+### 2026-12-23 — Harness 導入(microharness + nanoharness)✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | 流程(M2 延伸) |
+| 驗證 | `make verify` PASS(建置雙架構 + shellcheck + 4 個 QEMU smoke test) |
+| 參考 | funthumbnail 的 `harness/`(依 funuefi 的 C/UEFI/QEMU 型態改寫,非照抄) |
+
+**變更**
+
+- `harness/`:README(指揮鏈、工作循環)、roles、verification(證據階梯、FR 矩陣)、model-routing、task-prompts、nanoharness、plan(導入計畫與決策 D1–D5)。
+- `AGENTS.md`:agent 入口,含常用指令與架構不變量。
+- `Makefile`:`make verify` = `all + lint + test`。
+
+**已知事項**
+
+- `.opencode/agents/`、`opencode.jsonc` 權限與 skills 尚未建立(見 `harness/plan.md` 後續)。
+- 本機未安裝 shellcheck,`make lint` 會 SKIP;CI 有安裝並通過。
+
 ### 2026-12-23 — Review PR #1 合併:CI / 建置 / 測試硬化 ✅
 
 | 項目 | 內容 |
