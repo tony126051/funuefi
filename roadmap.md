@@ -156,6 +156,28 @@
 
 ## 進度記錄
 
+### 2026-12-23 — Review PR #1 合併:CI / 建置 / 測試硬化 ✅
+
+| 項目 | 內容 |
+| --- | --- |
+| 里程碑 | M2(CI)延伸 |
+| 驗證 | PR checks 全綠(`build-and-test`、`ai-demo`、`ai-demo-hw`) |
+| 來源 | PR #1 `chore/review-npu-ci-fixes`(已合併) |
+
+**變更**
+
+- 新增 composite action `.github/actions/setup-aerotensor`:以固定 SHA checkout aerotensorg1、安裝相依與 Rust、取 EDK2 headers、建置 `BOOTAA64.EFI`。
+- CI 使用的 aerotensorg1 版本由 `AEROTENSOR_REV` 固定,可重現。
+- `qemu/run-aarch64.sh` 與 smoke test 支援 `QEMU_BIN`,取代在 PATH 前插目錄。
+- Makefile 以 `build-arceos-image` / `run-npu-smoke` 去除重複。
+- smoke test marker 加嚴(如 `Output verification PASSED: C[0..256] = 32.0`)。
+- `scripts/build-npu-qemu.sh`:multiarch 路徑、pixman 路徑提前設定、patch anchor 找不到時明確失敗。
+- `make lint` 納入 `scripts/*.sh`。
+
+**審查結論**
+
+- 無阻擋性問題;本機確認 `make npu-qemu` 可運作、shellcheck 對所有 script 通過。
+
 ### 2026-12-22 — NPU 非同步完成:CQE 中斷驅動 ✅
 
 | 項目 | 內容 |
