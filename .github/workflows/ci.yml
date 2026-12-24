@@ -5,7 +5,7 @@ on:
   pull_request:
 
 env:
-  AEROTENSOR_REV: 5a7be14
+  AEROTENSOR_REV: 5a7be149bc4bc84b33c286b3d68bbc2454591e82
 
 jobs:
   build-and-test:
