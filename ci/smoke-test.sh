@@ -39,6 +39,10 @@ case "$arch:$mode" in
     markers=("[NPU-IRQ] PASS: HBU reduction interrupt verified")
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
+  aarch64:mtile)
+    markers=("all 4 tile CQEs verified" "completion IRQs = 4" "PASS: barrier released after 4 tiles")
+    runner="$ROOT/qemu/run-aarch64.sh"
+    ;;
   *)
     echo "unknown architecture/mode: $arch/$mode" >&2
     exit 2

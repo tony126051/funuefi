@@ -62,7 +62,7 @@ A64_OBJS := $(OBJ)/aarch64/main.o \
 
 .PHONY: all x86_64 aarch64 headers esp test test-x86_64 test-aarch64 \
         test-linux-x86_64 test-linux-aarch64 test-elf-x86_64 test-elf-aarch64 \
-        ai-demo ai-demo-image ai-demo-hw ai-irq-demo ai-irq-image npu-qemu verify run run-x86_64 run-aarch64 lint clean FORCE
+        ai-demo ai-demo-image ai-demo-hw ai-irq-demo ai-irq-image ai-tile-demo ai-tile-image npu-qemu verify run run-x86_64 run-aarch64 lint clean FORCE
 
 # Tests share qemu/esp, so they must not run concurrently.
 .NOTPARALLEL:
@@ -243,6 +243,13 @@ ai-irq-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
 
 ai-irq-demo: ai-irq-image
 	$(call run-npu-smoke,ai-irq-demo,npuirq)
+
+# Multi-tile parallel GEMM + HBU barrier demo.
+ai-tile-image: $(ESP_DIR)/EFI/BOOT/BOOTAA64.EFI
+	$(call build-arceos-image,ai-tile-demo,examples/ai-multi-tile-demo,mtile.elf,assets/test/loader-mtile.conf)
+
+ai-tile-demo: ai-tile-image
+	$(call run-npu-smoke,ai-tile-demo,mtile)
 
 # Build qemu-system-aarch64 with the AeroTensor NPU/HBU device model.
 # The binary ends up in build/qemu-npu/qemu-src/build/qemu-system-aarch64.
