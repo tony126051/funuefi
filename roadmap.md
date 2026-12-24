@@ -136,7 +136,7 @@
 - [x] 自訂 QEMU 建置自動化(`make npu-qemu`)與 CI 硬體 demo job
 - [x] NPU 模型:非同步完成(CQE 中斷驅動)
 - [x] NPU 模型:多 tile 平行與 barrier 同步 ← **認領(nano, O1,SELF-CHECK PASS)**
-- [ ] NPU 模型:SMMUv3 位址轉換(目前 guest 先轉好實體位址) ← **認領(nano, O2)**
+- [x] NPU 模型:SMMUv3 位址轉換 ← **認領(nano, O2,SELF-CHECK PASS)**
 - [ ] NPU 模型:效能 / cycle 模型(目前 cycle_count 為粗估) ← **認領(nano, O3)**
 - [ ] GICv3 ITS / MSI 中斷路徑(目前為 GICv2 SPI) ← **認領(nano, O4)**
 
@@ -155,6 +155,29 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-24 — O2:SMMUv3 位址轉換 ✅(SELF-CHECK PASS, same model)
+
+| 項目 | 內容 |
+|---|---|
+| 里程碑 | M4 延伸(nano O2) |
+| 驗證 | `ai-demo-hw` PASS:`SMMU: enabled, faults=0`;`ai-tile-demo`、`ai-irq-demo`、`ai-demo`、`make verify` 無回歸 |
+| 回報格式 | nanoharness:self-check,非獨立 verifier/reviewer |
+
+**變更**
+
+- `aerotensor_soc.c`:`REG_SMMU_ENABLE/TABLE/FAULT/IOVA_BASE`、2 MiB 頁表轉換(套用到 SQ/CQ 與 SQE A/B/C)、`MemoryRegionOps.impl.max_access_size = 8`(讓 64-bit 暫存器不被拆寫)。
+- `axcompute/device.rs`:`enable_smmu()`、`smmu_faults()`。
+- `axcompute/queue.rs`:靜態 2 MiB identity 頁表;guest 只把頁表根與 IOVA base 以實體寫入,其餘維持 IOVA。
+- `ai-gemm-demo`:印出 `SMMU: enabled, faults=N`;smoke-test 加上該 marker。
+
+**診斷**
+
+- QEMU 預設 `impl.max_access_size = 4`,把 8-byte 寫拆成兩次 4-byte,`IOVA_BASE` 高 32 位元(`0xffff0000`)落在 `0x13c` 被忽略 → fault。設定 `.impl` 後修正。
+
+**Minor**
+
+- 頁表覆蓋 1024 × 2 MiB = 2 GiB;超出需擴表(留給實機/O3)。
 
 ### 2026-12-24 — O1:多 tile 平行與 barrier 同步 ✅(SELF-CHECK PASS, same model)
 
@@ -184,7 +207,7 @@
 | # | Outcome | 帽子 | 驗收 | 狀態 |
 |---|---|---|---|---|
 | O1 | 多 tile 平行與 barrier 同步 | executor | self-V2 + self-review | SELF-CHECK PASS (same model) |
-| O2 | SMMUv3 位址轉換 | executor | self-V2 + self-review | pending |
+| O2 | SMMUv3 位址轉換 | executor | self-V2 + self-review | SELF-CHECK PASS (same model) |
 | O3 | 效能 / cycle 模型 | executor | self-V2 + self-review | pending |
 | O4 | GICv3 ITS / MSI | executor | self-V2 + self-review | pending |
 

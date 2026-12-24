@@ -32,7 +32,7 @@ case "$arch:$mode" in
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:aigemm-hw)
-    markers=("Compute path: AeroTensor hardware" "Completion IRQs: 1" "Output verification PASSED: C[0..256] = 32.0" "[SUCCESS] AI GEMM Demo Completed")
+    markers=("Compute path: AeroTensor hardware" "Completion IRQs: 1" "Output verification PASSED: C[0..256] = 32.0" "SMMU: enabled, faults=0" "[SUCCESS] AI GEMM Demo Completed")
     runner="$ROOT/qemu/run-aarch64.sh"
     ;;
   aarch64:npuirq)

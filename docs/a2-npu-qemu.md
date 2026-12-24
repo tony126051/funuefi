@@ -192,14 +192,18 @@ make ai-irq-demo QEMU_NPU=/path/to/qemu-system-aarch64
 | `0x0118` | `DEVICE_MAGIC` | 唯讀:`0x41544E31`("ATN1"),guest 用來偵測裝置 |
 | tile `0x100000 + i*0x10000` + `0x04` | `DOORBELL` | 寫入 sq_tail,裝置開始處理 |
 | tile + `0x08` | `STATUS` | bit0 = done,bit1 = error;讀取會應答完成中斷 |
+| `0x0120` | `SMMU_ENABLE` | 1 = 啟用 IOVA 轉換 |
+| `0x0128` | `SMMU_TABLE` | 2 MiB 頁表實體位址 |
+| `0x0130` | `SMMU_FAULT` | 轉換 fault 計數,寫 1 清除 |
+| `0x0138` | `SMMU_IOVA_BASE` | 頁表覆蓋的 IOVA 起始 |
 
 SQE(64B)/CQE(16B)格式與 `axcompute/src/device.rs` 相同。
 
 ### 流程
 
-1. Guest 首次送命令時,把 SQ/CQ 的**實體位址**與深度寫入裝置(`axhal::mem::virt_to_phys`)。
-2. SQE 內的 A/B/C 位址轉為實體位址後寫入 SQ,再敲 doorbell。
-3. 裝置以 DMA 讀 SQE、讀矩陣、算 GEMM(含 ReLU)、寫回 C、把 CQE 寫到 CQ,設 `STATUS.done`,並拉高該 tile 的 IRQ。
+1. Guest 建立 2 MiB identity SMMU 頁表,只把頁表根與 IOVA base 以實體位址寫入裝置;SQ/CQ 深度一併寫入。
+2. SQ/CQ 與 SQE 內的 A/B/C 位址全部維持核心 VA(IOVA),再敲 doorbell;guest 不再逐筆轉實體。
+3. 裝置以 SMMU 轉換 SQ/CQ 與 A/B/C 位址,以 DMA 讀 SQE、讀矩陣、算 GEMM(含 ReLU)、寫回 C、把 CQE 寫到 CQ,設 `STATUS.done`,並拉高該 tile 的 IRQ。
 4. Guest 的 tile IRQ handler 讀 `STATUS` 應答中斷並遞增完成計數;`wait_complete` 以 `wfe` 睡眠等待,`is_token_done` 只掃描已由中斷發布的 CQE。
 
 沒有裝置時(`DEVICE_MAGIC` 讀不到),axcompute 維持原本的軟體 GEMM。
