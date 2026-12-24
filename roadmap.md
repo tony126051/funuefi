@@ -135,10 +135,10 @@
 - [x] 以 HBU reduction 路徑驗證 NPU 中斷
 - [x] 自訂 QEMU 建置自動化(`make npu-qemu`)與 CI 硬體 demo job
 - [x] NPU 模型:非同步完成(CQE 中斷驅動)
-- [ ] NPU 模型:多 tile 平行與 barrier 同步
-- [ ] NPU 模型:SMMUv3 位址轉換(目前 guest 先轉好實體位址)
-- [ ] NPU 模型:效能 / cycle 模型(目前 cycle_count 為粗估)
-- [ ] GICv3 ITS / MSI 中斷路徑(目前為 GICv2 SPI)
+- [ ] NPU 模型:多 tile 平行與 barrier 同步 ← **認領(nano, O1)**
+- [ ] NPU 模型:SMMUv3 位址轉換(目前 guest 先轉好實體位址) ← **認領(nano, O2)**
+- [ ] NPU 模型:效能 / cycle 模型(目前 cycle_count 為粗估) ← **認領(nano, O3)**
+- [ ] GICv3 ITS / MSI 中斷路徑(目前為 GICv2 SPI) ← **認領(nano, O4)**
 
 ---
 
@@ -155,6 +155,19 @@
 ---
 
 ## 進度記錄
+
+### 2026-12-24 — nanoharness 認領四項 NPU 模型工作(Pass 1 完成)
+
+| # | Outcome | 帽子 | 驗收 | 狀態 |
+|---|---|---|---|---|
+| O1 | 多 tile 平行與 barrier 同步 | executor | self-V2 + self-review | pending |
+| O2 | SMMUv3 位址轉換 | executor | self-V2 + self-review | pending |
+| O3 | 效能 / cycle 模型 | executor | self-V2 + self-review | pending |
+| O4 | GICv3 ITS / MSI | executor | self-V2 + self-review | pending |
+
+- 模式:nano(單模型、三頂帽子、不派 subagent);PASS 標記為 `SELF-CHECK PASS (same model)`。
+- Gate V1:每項有 QEMU marker 驗證、順序與檔案範圍明確、不違反 `AGENTS.md`、push 列 Human gate。
+- 一次一個任務;O1 先做,完成 Pass 3 Check 後再進 O2。
 
 ### 2026-12-23 — Harness 導入(microharness + nanoharness)✅
 
