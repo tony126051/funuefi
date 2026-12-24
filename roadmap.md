@@ -161,7 +161,7 @@
 | 項目 | 內容 |
 | --- | --- |
 | 里程碑 | M4 延伸(nano O1) |
-| 驗證 | `make ai-tile-demo QEMU_NPU=...` PASS:4 tile CQE、4 completion IRQ、barrier released;`make ai-demo-hw`/`ai-irq-demo`/`make verify` 無回歸 |
+| 驗證 | `make ai-tile-demo QEMU_NPU=...` PASS(本機與 CI);4 tile CQE、4 completion IRQ、barrier released;`make ai-demo-hw`/`ai-irq-demo`/`make verify` 無回歸 |
 | 回報格式 | nanoharness:self-check,非獨立 verifier/reviewer |
 
 **變更**

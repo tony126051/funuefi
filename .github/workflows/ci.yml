@@ -5,7 +5,7 @@ on:
   pull_request:
 
 env:
-  AEROTENSOR_REV: b6615941da6ff5bace2c51ed5e2dba82ec9c8e91
+  AEROTENSOR_REV: 5a7be14
 
 jobs:
   build-and-test:
@@ -99,3 +99,9 @@ jobs:
           AEROTENSOR_ARCEOS: ${{ steps.setup.outputs.arceos-dir }}
           QEMU_NPU: ${{ github.workspace }}/build/qemu-npu/qemu-src/build/qemu-system-aarch64
         run: make ai-irq-demo
+
+      - name: Run multi-tile + HBU barrier demo
+        env:
+          AEROTENSOR_ARCEOS: ${{ steps.setup.outputs.arceos-dir }}
+          QEMU_NPU: ${{ github.workspace }}/build/qemu-npu/qemu-src/build/qemu-system-aarch64
+        run: make ai-tile-demo
